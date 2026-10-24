@@ -1,7 +1,8 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import {
   CPU_MIN_MS,
-  SNAKE_CPU_FILL,
+  SNAKE_DEFAULT_BOTS,
+  SNAKE_FOOD_EVERY,
   SNAKE_MAX_PLAYERS,
   SNAKE_SKINS,
   SNAKE_TICK_MS,
@@ -29,8 +30,8 @@ export interface SnakeConfig {
   reconnectGraceMs: number;
   /** Rooms in memory at most (each runs a 20 Hz loop). */
   maxRooms: number;
-  /** Snakes the CPU fills the arena up to (default SNAKE_CPU_FILL; 0 = no CPU). */
-  cpuFill?: number;
+  /** CPU snakes in a new room (default SNAKE_DEFAULT_BOTS); the host changes it later. */
+  defaultBots?: number;
 }
 export const SNAKE_CONFIG = Symbol('SNAKE_CONFIG');
 
@@ -59,8 +60,10 @@ interface Room {
   arena: Arena;
   players: Map<string, PlayerState>;
   bySnake: Map<number, PlayerState>;
-  /** Cobras da CPU vivas (id da cobra). Completam a arena enquanto há pouca gente. */
+  /** Cobras da CPU vivas (id da cobra). */
   bots: Set<number>;
+  /** Quantas CPUs o anfitrião quer na arena. */
+  botTarget: number;
   timer: unknown;
   /** When the next tick is due (performance.now ms); keeps a steady 20 Hz. */
   nextTickAt: number;
@@ -73,9 +76,8 @@ const MAX_VIEW = 4000;
 /**
  * The single authority over Snake.io rooms: public/private rooms with a
  * code, up to 20 players, the 20 Hz arena loop, per-player frames,
- * leaderboard, reconnection window and host handover. While few people are
- * online, CPU snakes fill the arena (up to SNAKE_CPU_FILL snakes in all), so
- * one player alone can play too.
+ * leaderboard, reconnection window and host handover. The host picks how many
+ * CPU snakes roam the arena (0..SNAKE_MAX_BOTS), so one player alone can play too.
  */
 @Injectable()
 export class SnakeRoomsService implements OnModuleDestroy {
@@ -117,6 +119,7 @@ export class SnakeRoomsService implements OnModuleDestroy {
       players: new Map(),
       bySnake: new Map(),
       bots: new Set(),
+      botTarget: this.config.defaultBots ?? SNAKE_DEFAULT_BOTS,
       timer: undefined,
       nextTickAt: performance.now() + SNAKE_TICK_MS,
       version: 0,
@@ -170,6 +173,16 @@ export class SnakeRoomsService implements OnModuleDestroy {
     if (room.hostId !== userId)
       throw new DomainError('NOT_HOST', 'Só o anfitrião muda a visibilidade');
     room.isPublic = isPublic;
+    this.publish(room);
+  }
+
+  /** Host only: CPU snakes in the arena; they come in or leave one per second. */
+  setBots(userId: string, count: number): void {
+    const room = this.requireRoom(userId);
+    if (room.hostId !== userId)
+      throw new DomainError('NOT_HOST', 'Só o anfitrião escolhe as CPUs');
+    if (room.botTarget === count) return;
+    room.botTarget = count;
     this.publish(room);
   }
 
@@ -320,6 +333,7 @@ export class SnakeRoomsService implements OnModuleDestroy {
         connected: p.sockets.size > 0,
         playing: room.arena.snakes.has(p.snakeId),
       })),
+      bots: room.botTarget,
       version: room.version,
     };
   }
@@ -431,16 +445,18 @@ export class SnakeRoomsService implements OnModuleDestroy {
     });
   }
 
-  /** Completa a arena com CPUs até SNAKE_CPU_FILL cobras e decide para onde elas vão. */
+  /** Leva o número de CPUs ao que o anfitrião pediu (uma por segundo) e decide para onde elas vão. */
   private driveBots(room: Room): void {
     const arena = room.arena;
     if (arena.tick % SNAKE_TICK_RATE === 0) {
-      const online = [...room.players.values()].filter(
-        (p) => p.sockets.size,
-      ).length;
-      const fill = this.config.cpuFill ?? SNAKE_CPU_FILL;
-      const want = online > 0 ? Math.max(0, fill - online) : 0;
-      if (room.bots.size < want) {
+      const online = [...room.players.values()].some((p) => p.sockets.size);
+      const want = online ? room.botTarget : 0;
+      if (room.bots.size > want) {
+        const id = [...room.bots].pop()!;
+        room.bots.delete(id);
+        const s = arena.snakes.get(id);
+        if (s) arena.despawn(s);
+      } else if (room.bots.size < want) {
         const used = new Set(
           [...room.bots].map((id) => arena.snakes.get(id)?.name),
         );
@@ -464,14 +480,14 @@ export class SnakeRoomsService implements OnModuleDestroy {
     this.driveBots(room);
     arena.step();
 
-    const ranking = arena.ranking();
-    const leader = ranking[0];
+    const leader = arena.leader();
+    const food = arena.tick % SNAKE_FOOD_EVERY === 1;
     for (const p of room.players.values()) {
       if (!p.sockets.size) continue;
       const me = arena.snakes.get(p.snakeId);
       if (me) p.cam = [me.head[0], me.head[1]];
       else if (!p.dead && leader) p.cam = [leader.head[0], leader.head[1]];
-      const view = arena.viewAt(p.cam[0], p.cam[1], p.view[0], p.view[1]);
+      const view = arena.viewAt(p.cam[0], p.cam[1], p.view[0], p.view[1], food);
       const frame = encodeSnakeFrame({
         tick: arena.tick,
         myId: me?.id ?? 0,
@@ -484,6 +500,7 @@ export class SnakeRoomsService implements OnModuleDestroy {
     }
 
     if (arena.tick % SNAKE_TICK_RATE !== 0) return;
+    const ranking = arena.ranking();
     const top10 = ranking.slice(0, 10);
     const top = top10.map((s) => ({
       id: s.id,

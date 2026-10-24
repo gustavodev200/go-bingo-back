@@ -8,13 +8,22 @@ import { roomCodeSchema } from './room';
 /** Simulation and frame rate (Hz). */
 export const SNAKE_TICK_RATE = 20;
 export const SNAKE_TICK_MS = 1000 / SNAKE_TICK_RATE;
+/**
+ * Pellets barely move, so the full list in view goes in one frame out of this many (4 Hz);
+ * the client hides the ones a head eats in between. Saves most of the bandwidth.
+ */
+export const SNAKE_FOOD_EVERY = 5;
+/** No food list in this frame (the client keeps the last one). */
+const NO_FOOD = 0xffff;
 
 /** Players per room (people; CPU snakes do not take places). */
 export const SNAKE_MAX_PLAYERS = 20;
 /** Connected players needed in the room before anyone can spawn. */
 export const SNAKE_MIN_PLAYERS = 1;
-/** With fewer people online than this, CPU snakes fill the arena up to this many snakes. */
-export const SNAKE_CPU_FILL = 6;
+/** CPU snakes the host can put in the arena (they never take a player's place). */
+export const SNAKE_MAX_BOTS = 10;
+/** CPU snakes in a new room. */
+export const SNAKE_DEFAULT_BOTS = 4;
 
 export const SNAKE_ARENA_RADIUS = 2000;
 export const SNAKE_START_MASS = 30;
@@ -22,7 +31,7 @@ export const SNAKE_MIN_BOOST_MASS = 15;
 export const SNAKE_BASE_SPEED = 170; // units/s
 export const SNAKE_BOOST_SPEED = 360;
 export const SNAKE_BOOST_MASS_PER_SEC = 7;
-export const SNAKE_TURN_SPEED = 4.2; // rad/s for a small snake
+export const SNAKE_TURN_SPEED = 5; // rad/s for a small snake
 
 export const SNAKE_FOOD_TARGET = 900; // ambient pellets kept on the map
 export const SNAKE_FOOD_MAX = 2600; // hard cap including remains
@@ -187,7 +196,8 @@ export interface SnakeFrameIn {
   camX: number;
   camY: number;
   snakes: SnakeFrameSnakeIn[];
-  foods: SnakeFrameFoodIn[];
+  /** null = no food list this frame. */
+  foods: SnakeFrameFoodIn[] | null;
 }
 
 export interface SnakeFrameSnake {
@@ -196,8 +206,10 @@ export interface SnakeFrameSnake {
   boost: boolean;
   angle: number;
   total: number;
-  /** idx -> [x, y], in increasing idx order. */
-  pts: Map<number, [number, number]>;
+  /** Visible point indexes, increasing (0 = head). Typed arrays: no garbage per point. */
+  idx: Uint16Array;
+  /** x, y of each visible point. */
+  xy: Float32Array;
 }
 
 export interface SnakeFrame {
@@ -207,7 +219,8 @@ export interface SnakeFrame {
   camX: number;
   camY: number;
   snakes: Map<number, SnakeFrameSnake>;
-  foods: Map<number, SnakeFrameFoodIn>;
+  /** null = this frame carries no food list (keep the last one). */
+  foods: Map<number, SnakeFrameFoodIn> | null;
 }
 
 const q = (v: number) => Math.max(-32768, Math.min(32767, Math.round(v * Q)));
@@ -216,7 +229,7 @@ const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function encodeSnakeFrame(f: SnakeFrameIn): ArrayBuffer {
   let size = HEADER;
   for (const s of f.snakes) size += SNAKE_HEADER + s.idx.length * POINT;
-  size += f.foods.length * FOOD;
+  size += (f.foods?.length ?? 0) * FOOD;
   const buf = new ArrayBuffer(size);
   const dv = new DataView(buf);
   let o = 0;
@@ -254,9 +267,13 @@ export function encodeSnakeFrame(f: SnakeFrameIn): ArrayBuffer {
       o += POINT;
     }
   }
-  dv.setUint16(o, f.foods.length, true);
+  dv.setUint16(
+    o,
+    f.foods ? Math.min(f.foods.length, NO_FOOD - 1) : NO_FOOD,
+    true,
+  );
   o += 2;
-  for (const p of f.foods) {
+  for (const p of f.foods ?? []) {
     dv.setUint32(o, p.id >>> 0, true);
     dv.setInt16(o + 4, q(p.x), true);
     dv.setInt16(o + 6, q(p.y), true);
@@ -297,18 +314,20 @@ export function decodeSnakeFrame(
     const total = dv.getUint16(o + 7, true);
     const n = dv.getUint16(o + 9, true);
     o += SNAKE_HEADER;
-    const pts = new Map<number, [number, number]>();
+    const idx = new Uint16Array(n);
+    const xy = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
-      pts.set(dv.getUint16(o, true), [
-        dv.getInt16(o + 2, true) / Q,
-        dv.getInt16(o + 4, true) / Q,
-      ]);
+      idx[i] = dv.getUint16(o, true);
+      xy[i * 2] = dv.getInt16(o + 2, true) / Q;
+      xy[i * 2 + 1] = dv.getInt16(o + 4, true) / Q;
       o += POINT;
     }
-    snakes.set(id, { id, radius, boost, angle, total, pts });
+    snakes.set(id, { id, radius, boost, angle, total, idx, xy });
   }
   const nf = dv.getUint16(o, true);
   o += 2;
+  if (nf === NO_FOOD)
+    return { tick, myId, myMass, camX, camY, snakes, foods: null };
   const foods = new Map<number, SnakeFrameFoodIn>();
   for (let k = 0; k < nf; k++) {
     const id = dv.getUint32(o, true);
@@ -338,6 +357,8 @@ export const SnakeClientEvents = {
   /** Enter a room (also the reconnection); the arena streams right away. */
   JOIN: 'snake:join',
   SET_VISIBILITY: 'snake:set_visibility',
+  /** Host only: how many CPU snakes the arena keeps (0..SNAKE_MAX_BOTS). */
+  SET_BOTS: 'snake:set_bots',
   /** Spawn a snake (again) in the room's arena. */
   PLAY: 'snake:play',
   LEAVE: 'snake:leave',
@@ -365,6 +386,9 @@ export const snakeCreateSchema = z
   .strict();
 export const snakeJoinSchema = z.object({ code: roomCodeSchema });
 export const snakeVisibilitySchema = z.object({ isPublic: z.boolean() });
+export const snakeBotsSchema = z.object({
+  count: z.number().int().min(0).max(SNAKE_MAX_BOTS),
+});
 export const snakePlaySchema = z.object({
   skin: z
     .number()
@@ -400,6 +424,8 @@ export interface SnakeRoomState {
   isPublic: boolean;
   hostId: string;
   players: SnakeRoomPlayer[];
+  /** CPU snakes the host asked for. */
+  bots: number;
   /** Grows on every change; older states never replace newer ones. */
   version: number;
 }
@@ -459,6 +485,7 @@ export interface SnakeClientAckData {
   'snake:unwatch_rooms': null;
   'snake:join': SnakeSnapshot;
   'snake:set_visibility': null;
+  'snake:set_bots': null;
   'snake:play': { id: number };
   'snake:leave': null;
 }
