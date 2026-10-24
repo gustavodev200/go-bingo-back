@@ -2,7 +2,7 @@ import type { ArenaService } from '../arena/arena.service';
 import {
   SNAKE_MAX_PLAYERS,
   SNAKE_TICK_MS,
-  SNAKE_CPU_FILL,
+  SNAKE_DEFAULT_BOTS,
   SNAKE_TICK_RATE,
   decodeSnakeFrame,
   type SnakePublicRoom,
@@ -94,7 +94,7 @@ function setup(config: Partial<SnakeConfig> = {}) {
   const timer = new FakeTimer();
   const arena = { settleSafe: jest.fn().mockResolvedValue(null) };
   const service = new SnakeRoomsService(
-    { reconnectGraceMs: GRACE_MS, maxRooms: 5, cpuFill: 0, ...config },
+    { reconnectGraceMs: GRACE_MS, maxRooms: 5, defaultBots: 0, ...config },
     publisher,
     random,
     timer,
@@ -327,27 +327,53 @@ describe('SnakeRoomsService', () => {
 });
 
 describe('SnakeRoomsService — CPU', () => {
-  it('fills the arena with CPU snakes while few people are online, and they move on their own', () => {
-    const { service, publisher, timer } = setup({ cpuFill: SNAKE_CPU_FILL });
+  it('fills the arena with the CPU snakes the host asked for, and they move on their own', () => {
+    const { service, publisher, timer } = setup({ defaultBots: undefined });
     service.create(ANA, 's1');
+    expect(publisher.lastState().bots).toBe(SNAKE_DEFAULT_BOTS);
     service.play(ANA.userId, 0);
-    timer.tick(SNAKE_TICK_RATE * (SNAKE_CPU_FILL + 1));
+    timer.tick(SNAKE_TICK_RATE * (SNAKE_DEFAULT_BOTS + 1));
     const metas = publisher
       .of('snake:meta')
       .flatMap((m) => (m.payload as { meta: [number, string, number][] }).meta);
     const bots = metas.filter(([, name]) => name.startsWith('CPU '));
     // (a CPU that crashed is replaced, so there may be more spawns than places)
-    expect(bots.length).toBeGreaterThanOrEqual(SNAKE_CPU_FILL - 1);
+    expect(bots.length).toBeGreaterThanOrEqual(SNAKE_DEFAULT_BOTS);
     const board = publisher.of('snake:leaderboard', 's1').at(-1)!.payload as {
       total: number;
     };
-    expect(board.total).toBeGreaterThanOrEqual(SNAKE_CPU_FILL - 1);
+    expect(board.total).toBeGreaterThanOrEqual(SNAKE_DEFAULT_BOTS);
     // CPU snakes are not people: they take no place in the room
     expect(publisher.lastState().players).toHaveLength(1);
   });
 
+  it('the host changes the CPU count; extra ones leave quietly, one per second', () => {
+    const { service, publisher, timer } = setup({ defaultBots: 3 });
+    service.create(ANA, 's1');
+    service.join(publisher.lastState().code, BIA, 's2');
+    timer.tick(SNAKE_TICK_RATE * 4);
+    const alive = () =>
+      (
+        publisher.of('snake:leaderboard', 's1').at(-1)!.payload as {
+          total: number;
+        }
+      ).total;
+    expect(alive()).toBe(3);
+    expect(() => service.setBots(BIA.userId, 1)).toThrow(/anfitrião/);
+    service.setBots(ANA.userId, 1);
+    service.setBots(ANA.userId, 1);
+    expect(publisher.lastState().bots).toBe(1);
+    const feeds = publisher.of('snake:feed').length;
+    timer.tick(SNAKE_TICK_RATE * 3);
+    expect(alive()).toBe(1);
+    expect(publisher.of('snake:feed')).toHaveLength(feeds);
+    service.setBots(ANA.userId, 0);
+    timer.tick(SNAKE_TICK_RATE * 2);
+    expect(alive()).toBe(0);
+  });
+
   it('nobody online: no CPU is spawned', () => {
-    const { service, publisher, timer } = setup({ cpuFill: SNAKE_CPU_FILL });
+    const { service, publisher, timer } = setup({ defaultBots: 6 });
     service.create(ANA, 's1');
     service.disconnect(ANA.userId, 's1');
     timer.tick(SNAKE_TICK_RATE * 3);

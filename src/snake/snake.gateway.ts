@@ -22,6 +22,7 @@ import {
   snakePlaySchema,
   snakeViewSchema,
   snakeVisibilitySchema,
+  snakeBotsSchema,
   type Ack,
   type SnakeSnapshot,
 } from '../contracts';
@@ -172,6 +173,23 @@ export class SnakeGateway
         const snapshot = this.rooms.join(code, this.player(socket), socket.id);
         await socket.join(roomChannel(code));
         return snapshot;
+      },
+    );
+  }
+
+  @SubscribeMessage(SnakeClientEvents.SET_BOTS)
+  onSetBots(
+    @ConnectedSocket() socket: SnakeSocket,
+    @MessageBody() body: unknown,
+  ) {
+    return this.handle(
+      socket,
+      ACTION_LIMIT,
+      snakeBotsSchema,
+      body,
+      (user, { count }) => {
+        this.rooms.setBots(user.id, count);
+        return Promise.resolve(null);
       },
     );
   }

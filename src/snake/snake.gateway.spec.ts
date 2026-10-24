@@ -232,7 +232,7 @@ describe('SnakeGateway (Socket.IO integration)', () => {
       () => ana.frames.find((f) => f.myId === id),
       'own frame',
     );
-    expect(mine.snakes.get(id)?.pts.get(0)).toBeDefined();
+    expect(mine.snakes.get(id)?.idx[0]).toBe(0);
     ana.socket.emit('snake:input', { a: 1.2, b: true });
     ana.socket.emit('snake:input', { a: 'bad' });
     const lb = await until(

@@ -68,6 +68,54 @@ describe('Snake arena engine', () => {
     expect(s.pts.length).toBeGreaterThan(len);
   });
 
+  it('lays the body along the path of the head (no corner cutting)', () => {
+    const a = quiet();
+    const s = a.spawn('A', 0, [0, 0], 200);
+    s.angle = s.target = 0;
+    for (let i = 0; i < 60; i++) a.step();
+    // Hard U-turn: every body point must stay on the trail the head drew.
+    s.target = Math.PI;
+    for (let i = 0; i < 25; i++) a.step();
+    const onPath = (x: number, y: number) =>
+      s.trail.some((p, i) => {
+        const q = s.trail[i + 1];
+        if (!q) return Math.hypot(x - p[0], y - p[1]) < 0.01;
+        const ex = q[0] - p[0];
+        const ey = q[1] - p[1];
+        const t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((x - p[0]) * ex + (y - p[1]) * ey) / (ex * ex + ey * ey || 1),
+          ),
+        );
+        return Math.hypot(x - (p[0] + ex * t), y - (p[1] + ey * t)) < 0.01;
+      });
+    expect(s.pts.every(([x, y]) => onPath(x, y))).toBe(true);
+    // Points keep their spacing along the path, so the body never shrinks in a turn.
+    let len = 0;
+    for (let i = 1; i < s.pts.length; i++)
+      len += Math.hypot(
+        s.pts[i][0] - s.pts[i - 1][0],
+        s.pts[i][1] - s.pts[i - 1][1],
+      );
+    expect(len).toBeGreaterThan(s.pts.length * 0.5 * s.radius * 0.5);
+  });
+
+  it('despawns quietly and finds the leader', () => {
+    const events: ArenaEvent[] = [];
+    const a = new Arena({ foodTarget: 0, onEvent: (e) => events.push(e) });
+    const small = a.spawn('S', 0, [0, 0], 30);
+    const big = a.spawn('B', 0, [500, 0], 90);
+    expect(a.leader()).toBe(big);
+    events.length = 0;
+    a.despawn(big);
+    a.despawn(big);
+    expect(events).toEqual([]);
+    expect(a.foods.size).toBe(0);
+    expect(a.leader()).toBe(small);
+  });
+
   it('dies on the arena border', () => {
     const events: ArenaEvent[] = [];
     const a = new Arena({ foodTarget: 0, onEvent: (e) => events.push(e) });
@@ -183,9 +231,29 @@ describe('Snake frame codec', () => {
       const ds = d.snakes.get(s.id)!;
       expect(ds.total).toBe(s.pts.length);
       expect(ds.angle).toBeCloseTo(wrapAngle(4), 3);
-      expect(Math.abs(ds.pts.get(0)![0] - s.head[0])).toBeLessThanOrEqual(0.5);
-      expect(d.foods.size).toBe(view.foods.length);
+      expect(ds.idx[0]).toBe(0);
+      expect(Math.abs(ds.xy[0] - s.head[0])).toBeLessThanOrEqual(0.5);
+      expect(d.foods!.size).toBe(view.foods!.length);
+      // every other body point plus the tail
+      expect(
+        [...ds.idx].every((i) => i % 2 === 0 || i === s.pts.length - 1),
+      ).toBe(true);
+      expect(ds.idx.at(-1)).toBe(s.pts.length - 1);
     }
+    const lean = a.viewAt(100, -50, 1600, 900, false);
+    expect(lean.foods).toBeNull();
+    const d = decodeSnakeFrame(
+      encodeSnakeFrame({
+        tick: 1,
+        myId: 0,
+        myMass: 0,
+        camX: 0,
+        camY: 0,
+        ...lean,
+      }),
+    );
+    expect(d.foods).toBeNull();
+    expect(d.snakes.size).toBe(1);
   });
 
   it('maps food color bytes to the palette or the skin', () => {

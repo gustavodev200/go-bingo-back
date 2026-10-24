@@ -34,6 +34,8 @@ export const wrapAngle = (a: number) => {
 
 export type Point = [number, number];
 
+const dist = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
 export interface Food {
   id: number;
   x: number;
@@ -51,6 +53,11 @@ export class Snake {
   kills = 0;
   /** Head first. */
   pts: Point[] = [];
+  /**
+   * Where the head has been, newest first (trail[0] is the head). The body is laid along this
+   * path, so it follows the head exactly instead of cutting corners.
+   */
+  trail: Point[] = [];
   angle = 0;
   target = 0;
   wantBoost = false;
@@ -215,6 +222,10 @@ export class Arena {
         x - Math.cos(s.angle) * sp * i,
         y - Math.sin(s.angle) * sp * i,
       ]);
+    s.trail = [
+      [x, y],
+      [x - Math.cos(s.angle) * sp * n, y - Math.sin(s.angle) * sp * n],
+    ];
     this.updateBBox(s);
     this.snakes.set(id, s);
     this.onEvent({ t: 'spawn', snake: s });
@@ -252,6 +263,7 @@ export class Arena {
     const h = s.pts[0];
     h[0] += Math.cos(s.angle) * speed * dt;
     h[1] += Math.sin(s.angle) * speed * dt;
+    s.trail.unshift([h[0], h[1]]);
 
     if (s.boosting) {
       // Boosting burns mass; it falls behind the tail as pellets.
@@ -278,22 +290,42 @@ export class Arena {
       s.pts.push([t[0], t[1]]);
     }
     if (s.pts.length > want) s.pts.length = want;
-
-    // Each point is pulled behind the previous one at a fixed spacing.
-    const sp = snakeSpacingFor(s.radius);
-    for (let i = 1; i < s.pts.length; i++) {
-      const a = s.pts[i - 1];
-      const b = s.pts[i];
-      const dx = a[0] - b[0];
-      const dy = a[1] - b[1];
-      const d = Math.hypot(dx, dy);
-      if (d > sp) {
-        const k = (d - sp) / d;
-        b[0] += dx * k;
-        b[1] += dy * k;
-      }
-    }
+    this.layBody(s);
     this.updateBBox(s);
+  }
+
+  /**
+   * Places every body point at a fixed distance along the head's trail (the slither way):
+   * the body goes exactly where the head went. Past the end of the trail (the snake just
+   * grew) the points wait at the tail. The trail is trimmed to what the body uses.
+   */
+  private layBody(s: Snake): void {
+    const sp = snakeSpacingFor(s.radius);
+    const tr = s.trail;
+    let seg = 0;
+    let acc = 0;
+    let segLen = tr.length > 1 ? dist(tr[0], tr[1]) : 0;
+    for (let i = 1; i < s.pts.length; i++) {
+      const target = i * sp;
+      while (seg < tr.length - 1 && acc + segLen < target) {
+        acc += segLen;
+        seg++;
+        segLen = seg < tr.length - 1 ? dist(tr[seg], tr[seg + 1]) : 0;
+      }
+      const p = s.pts[i];
+      if (seg >= tr.length - 1) {
+        const end = tr[tr.length - 1];
+        p[0] = end[0];
+        p[1] = end[1];
+        continue;
+      }
+      const t = segLen > 0 ? (target - acc) / segLen : 0;
+      const a = tr[seg];
+      const b = tr[seg + 1];
+      p[0] = a[0] + (b[0] - a[0]) * t;
+      p[1] = a[1] + (b[1] - a[1]) * t;
+    }
+    if (tr.length > seg + 2) tr.length = seg + 2;
   }
 
   private buildBodyGrid(): void {
@@ -329,6 +361,21 @@ export class Arena {
           if (p && cb(s, arr[j + 1] as number, p[0], p[1]) === false) return;
         }
       }
+  }
+
+  /** Takes a snake out without remains or events (a CPU the host dismissed). */
+  despawn(s: Snake): void {
+    if (!s.alive) return;
+    s.alive = false;
+    this.snakes.delete(s.id);
+  }
+
+  /** Biggest snake now, without sorting everyone. */
+  leader(): Snake | undefined {
+    let best: Snake | undefined;
+    for (const s of this.snakes.values())
+      if (!best || s.mass > best.mass) best = s;
+    return best;
   }
 
   /** Removes the snake and spreads ~80% of its mass along the body as glowing remains. */
@@ -425,13 +472,17 @@ export class Arena {
         if (f.exp && f.exp <= this.tick) this.removeFood(f);
   }
 
-  /** Snakes and food inside a w×h window centered on (cx, cy). */
+  /**
+   * Snakes and food inside a w×h window centered on (cx, cy). Only every other body point
+   * goes (plus the tail): the client draws the one in between. `food` false = no food list.
+   */
   viewAt(
     cx: number,
     cy: number,
     w: number,
     h: number,
-  ): { snakes: SnakeFrameSnakeIn[]; foods: SnakeFrameFoodIn[] } {
+    food = true,
+  ): { snakes: SnakeFrameSnakeIn[]; foods: SnakeFrameFoodIn[] | null } {
     const x0 = cx - w / 2 - 40;
     const x1 = cx + w / 2 + 40;
     const y0 = cy - h / 2 - 40;
@@ -443,7 +494,9 @@ export class Arena {
       const idx: number[] = [];
       const xy: number[] = [];
       const m = s.radius;
-      for (let i = 0; i < s.pts.length; i++) {
+      const last = s.pts.length - 1;
+      for (let i = 0; i <= last; i++) {
+        if (i % 2 && i !== last) continue;
         const p = s.pts[i];
         if (p[0] < x0 - m || p[0] > x1 + m || p[1] < y0 - m || p[1] > y1 + m)
           continue;
@@ -461,6 +514,7 @@ export class Arena {
           xy,
         });
     }
+    if (!food) return { snakes, foods: null };
     const foods: SnakeFrameFoodIn[] = [];
     this.forEachFoodIn(x0, y0, x1, y1, (f) => {
       if (f.x >= x0 && f.x <= x1 && f.y >= y0 && f.y <= y1) foods.push(f);
