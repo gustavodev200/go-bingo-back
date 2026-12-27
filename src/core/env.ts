@@ -181,6 +181,9 @@ const envSchema = z.object({
     .default(30_000),
   // Snake.io: rooms kept in memory at most (each runs a 20 Hz loop).
   SNAKE_MAX_ROOMS: z.coerce.number().int().min(1).default(200),
+  // Maré Brava: worlds running at once (each runs a 20 Hz loop) and worlds stored.
+  MARE_MAX_LIVE: z.coerce.number().int().min(1).default(6),
+  MARE_MAX_WORLDS: z.coerce.number().int().min(1).default(200),
   // Voice chat: ICE servers handed to the browsers, as JSON (e.g. a TURN
   // server for players behind strict NATs). Absent = public STUN only.
   VOICE_ICE_SERVERS: z.preprocess(
