@@ -22,6 +22,7 @@ import { GauderioModule } from './gauderio/gauderio.module';
 import { GameModule } from './game/game.module';
 import { GuestsModule } from './guests/guests.module';
 import { HealthController } from './health/health.controller';
+import { MareModule } from './mare/mare.module';
 import { PresenceModule } from './presence/presence.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { RankingModule } from './ranking/ranking.module';
@@ -54,6 +55,7 @@ import { VoiceModule } from './voice/voice.module';
     TacadaModule,
     GauderioModule,
     BjModule,
+    MareModule,
     VoiceModule,
     PresenceModule,
   ],
