@@ -25,6 +25,7 @@ import { HealthController } from './health/health.controller';
 import { PresenceModule } from './presence/presence.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { RankingModule } from './ranking/ranking.module';
+import { ReinosModule } from './reinos/reinos.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { SnakeModule } from './snake/snake.module';
 import { TrucoModule } from './truco/truco.module';
@@ -48,6 +49,7 @@ import { VoiceModule } from './voice/voice.module';
     DominoModule,
     BomberModule,
     BotaoModule,
+    ReinosModule,
     SnakeModule,
     InfiltradoModule,
     DamasModule,
