@@ -1,20 +1,15 @@
 /**
- * Cartas da Peleja: a única tabela de balanceamento, lida pelo servidor, pela
+ * Cartas do Coroa de Cinzas (código interno "peleja"): a única tabela de balanceamento, lida pelo servidor, pela
  * simulação e pela interface. Distâncias em centésimos de passo (100 = 1 passo);
  * tempos em tiques de 50 ms.
  */
-export const PELEJA_RARITIES = [
-  'folheto',
-  'xilo',
-  'reliquia',
-  'lenda',
-] as const;
+export const PELEJA_RARITIES = ['ferro', 'prata', 'ouro', 'coroa'] as const;
 export type PelejaRarity = (typeof PELEJA_RARITIES)[number];
 export const PELEJA_RARITY_NAMES: Record<PelejaRarity, string> = {
-  folheto: 'Folheto',
-  xilo: 'Xilogravura',
-  reliquia: 'Relíquia',
-  lenda: 'Lenda',
+  ferro: 'Ferro',
+  prata: 'Prata',
+  ouro: 'Ouro',
+  coroa: 'Coroa',
 };
 
 export interface PelejaBody {
@@ -71,7 +66,7 @@ export interface PelejaSpell {
   dmg?: number;
   pulses?: number;
   root?: number;
-  /** Tiques de festa: aliados mais rápidos e curados. */
+  /** Tiques de bênção: aliados mais rápidos e curados. */
   party?: number;
   heal?: number;
   knock?: number;
@@ -92,23 +87,23 @@ export interface PelejaCard {
 }
 
 export const PELEJA_CARD_IDS = [
-  'barro', 'rendeira', 'calangos', 'urubus', 'bode', 'zabumba', 'buscape',
-  'vaqueiro', 'corposeco', 'carranca', 'forno', 'rede', 'caju', 'boto', 'fulozinha',
-  'curupira', 'lobisomem', 'caipora', 'frevo', 'fogueira', 'perna',
-  'boitata', 'mula', 'saci', 'iara', 'boi',
+  'lanceiros', 'cacadoras', 'ladroes', 'corvos', 'javali', 'carrasco', 'frasco',
+  'cavaleiro', 'conde', 'balista', 'taverna', 'raizes', 'estrelas', 'corsaria', 'dancarina',
+  'reiladrao', 'lobisomem', 'princesa', 'bencao', 'braseiro', 'gargula',
+  'dragao', 'piromante', 'arquimago', 'bruxa', 'rei',
 ] as const; // prettier-ignore
 export type PelejaCardId = (typeof PELEJA_CARD_IDS)[number];
-export type PelejaBodyId = PelejaCardId | 'caititu' | 'violeiro' | 'coreto';
+export type PelejaBodyId = PelejaCardId | 'cervo' | 'torre' | 'castelo';
 
 export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
-  barro: {
-    name: 'Turma de Barro',
+  lanceiros: {
+    name: 'Lanceiros do Portão',
     cost: 3,
-    rarity: 'folheto',
+    rarity: 'ferro',
     kind: 'troop',
     count: 3,
-    text: 'Três bonecos de cerâmica que saíram do forno prontos para a briga.',
-    tip: 'Boa para cercar quem anda sozinho.',
+    text: 'Três recrutas, três lanças e nenhuma vontade de recuar.',
+    tip: 'Bons para cercar quem anda sozinho.',
     body: {
       hp: 300,
       dmg: 62,
@@ -119,14 +114,14 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       hits: 'ground',
     },
   },
-  rendeira: {
-    name: 'Rendeira',
+  cacadoras: {
+    name: 'Caçadoras do Bosque',
     cost: 3,
-    rarity: 'folheto',
+    rarity: 'ferro',
     kind: 'troop',
     count: 2,
-    text: 'A dupla atira bilros de longe, sem errar o ponto.',
-    tip: 'Acerta terra e ar. Deixe sempre atrás de alguém resistente.',
+    text: 'A dupla solta flechas de longe e quase nunca erra.',
+    tip: 'Acertam terra e ar. Deixe sempre atrás de alguém resistente.',
     body: {
       hp: 170,
       dmg: 48,
@@ -138,13 +133,13 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       shot: true,
     },
   },
-  calangos: {
-    name: 'Calangos Ligeiros',
+  ladroes: {
+    name: 'Ladrões de Beco',
     cost: 2,
-    rarity: 'folheto',
+    rarity: 'ferro',
     kind: 'troop',
     count: 4,
-    text: 'Quatro lagartos com pressa. Mordem e somem.',
+    text: 'Quatro capuzes com pressa. Furam, roubam e somem.',
     tip: 'Baratos: distraem gigantes e fazem a mão girar.',
     body: {
       hp: 85,
@@ -156,13 +151,13 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       hits: 'ground',
     },
   },
-  urubus: {
-    name: 'Trio de Urubus',
+  corvos: {
+    name: 'Corvos da Forca',
     cost: 3,
-    rarity: 'folheto',
+    rarity: 'ferro',
     kind: 'troop',
     count: 3,
-    text: 'Voam em roda e descem no que estiver dando bobeira.',
+    text: 'Trazem más notícias no bico e garras nas patas.',
     tip: 'Muita gente não alcança o céu. Aproveite.',
     body: {
       hp: 165,
@@ -175,15 +170,15 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       air: true,
     },
   },
-  bode: {
-    name: 'Bode Cabeçudo',
+  javali: {
+    name: 'Javali de Cerco',
     cost: 4,
-    rarity: 'folheto',
+    rarity: 'ferro',
     kind: 'troop',
-    text: 'Só pensa em dar marrada em parede.',
+    text: 'Blindado de ferro, só sabe derrubar portão.',
     tip: 'Ignora tropas e corre direto para as torres.',
     body: {
-      hp: 1150,
+      hp: 1230,
       dmg: 165,
       hit: 32,
       range: 35,
@@ -192,12 +187,12 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       hits: 'build',
     },
   },
-  zabumba: {
-    name: 'Zabumbeiro',
+  carrasco: {
+    name: 'Carrasco Real',
     cost: 5,
-    rarity: 'folheto',
+    rarity: 'ferro',
     kind: 'troop',
-    text: 'Cada batida da zabumba sacode tudo em volta.',
+    text: 'Um giro do machado e a fila inteira cai.',
     tip: 'Aguenta muito e limpa turmas inteiras.',
     body: {
       hp: 1550,
@@ -211,21 +206,21 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       around: true,
     },
   },
-  buscape: {
-    name: 'Busca-pé',
+  frasco: {
+    name: 'Fogo de Alquimista',
     cost: 2,
-    rarity: 'folheto',
+    rarity: 'ferro',
     kind: 'spell',
-    text: 'Fogo de São João solto no meio da turma.',
-    tip: 'Limpa calangos e empurra quem estiver leve.',
+    text: 'O frasco quebra, o chão explode.',
+    tip: 'Limpa ladrões e empurra quem estiver leve.',
     spell: { radius: 210, delay: 12, dmg: 170, knock: 90 },
   },
-  vaqueiro: {
-    name: 'Vaqueiro Encourado',
+  cavaleiro: {
+    name: 'Cavaleiro de Torneio',
     cost: 4,
-    rarity: 'xilo',
+    rarity: 'prata',
     kind: 'troop',
-    text: 'No embalo da vaquejada, a primeira pancada vale por duas.',
+    text: 'Lança baixa, galope solto: a primeira pancada vale por duas.',
     tip: 'Solte de longe para dar tempo de embalar.',
     body: {
       hp: 900,
@@ -238,12 +233,12 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       charge: true,
     },
   },
-  corposeco: {
-    name: 'Corpo-Seco',
+  conde: {
+    name: 'Conde Pálido',
     cost: 4,
-    rarity: 'xilo',
+    rarity: 'prata',
     kind: 'troop',
-    text: 'Nem a terra quis. Suga a força de quem apanha dele.',
+    text: 'Janta à meia-noite. Suga a vida de quem ele fere.',
     tip: 'Quase imbatível no um contra um; sofre contra turmas.',
     body: {
       hp: 820,
@@ -256,13 +251,13 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       drain: 60,
     },
   },
-  carranca: {
-    name: 'Carranca',
+  balista: {
+    name: 'Balista',
     cost: 3,
-    rarity: 'xilo',
+    rarity: 'prata',
     kind: 'building',
-    text: 'Cara feia de proa de barco: o grito empurra quem chega perto.',
-    tip: 'Plante no meio do seu lado para atrair o Bode e o Boi.',
+    text: 'Cada virote atravessa o escudo e joga o dono para trás.',
+    tip: 'Plante no meio do seu lado para atrair o Javali e o Rei.',
     body: {
       hp: 720,
       dmg: 70,
@@ -276,12 +271,12 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       life: 600,
     },
   },
-  forno: {
-    name: 'Forno de Barro',
+  taverna: {
+    name: 'Taverna dos Ladrões',
     cost: 5,
-    rarity: 'xilo',
+    rarity: 'prata',
     kind: 'building',
-    text: 'Assa calango sem parar.',
+    text: 'Tem sempre mais gente saindo pela porta dos fundos.',
     tip: 'Deixe no fundo: a pressão nunca acaba.',
     body: {
       hp: 900,
@@ -292,34 +287,34 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       radius: 60,
       hits: 'ground',
       life: 700,
-      spawns: { body: 'calangos', every: 110, count: 2 },
+      spawns: { body: 'ladroes', every: 110, count: 2 },
     },
   },
-  rede: {
-    name: 'Rede de Pesca',
+  raizes: {
+    name: 'Raízes da Bruxa',
     cost: 3,
-    rarity: 'xilo',
+    rarity: 'prata',
     kind: 'spell',
-    text: 'Quem cai na rede não anda nem bate.',
+    text: 'A terra agarra os pés: ninguém anda nem bate.',
     tip: 'Prenda o ataque debaixo das suas torres.',
     spell: { radius: 260, delay: 10, dmg: 90, root: 90 },
   },
-  caju: {
-    name: 'Chuva de Caju',
+  estrelas: {
+    name: 'Queda das Estrelas',
     cost: 4,
-    rarity: 'xilo',
+    rarity: 'prata',
     kind: 'spell',
-    text: 'Quatro rajadas de caju maduro, com castanha e tudo.',
-    tip: 'Some com a Rede: ninguém sai de baixo.',
+    text: 'O céu desaba em quatro levas de pedra em chamas.',
+    tip: 'Some com as Raízes: ninguém sai de baixo.',
     spell: { radius: 290, delay: 14, dmg: 105, pulses: 4 },
   },
-  boto: {
-    name: 'Boto Galante',
+  corsaria: {
+    name: 'Corsária do Rio Negro',
     cost: 4,
-    rarity: 'xilo',
+    rarity: 'prata',
     kind: 'troop',
-    text: 'Chega pelo rio, de chapéu branco, direto para o baile.',
-    tip: 'Nada pelo riacho e aparece onde ninguém defendeu.',
+    text: 'Não paga pedágio de ponte: chega pela água, de sabre na mão.',
+    tip: 'Cruza o rio e aparece onde ninguém defendeu.',
     body: {
       hp: 860,
       dmg: 175,
@@ -331,12 +326,12 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       swims: true,
     },
   },
-  fulozinha: {
-    name: 'Comadre Fulozinha',
+  dancarina: {
+    name: 'Dançarina de Lâminas',
     cost: 4,
-    rarity: 'xilo',
+    rarity: 'prata',
     kind: 'troop',
-    text: 'O cabelo comprido estala feito chicote para todo lado.',
+    text: 'Gira com duas espadas e corta para todo lado.',
     tip: 'Acerta terra e ar em volta. Pesadelo de turma pequena.',
     body: {
       hp: 800,
@@ -350,12 +345,12 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       around: true,
     },
   },
-  curupira: {
-    name: 'Curupira',
+  reiladrao: {
+    name: 'Rei dos Ladrões',
     cost: 4,
-    rarity: 'reliquia',
+    rarity: 'ouro',
     kind: 'troop',
-    text: 'Os rastros apontam para trás: só é visto quando já é tarde.',
+    text: 'Ninguém vê o capuz. Só ouve o clique da besta.',
     tip: 'Fica escondido até chegar perto ou atirar.',
     body: {
       hp: 430,
@@ -370,12 +365,12 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
     },
   },
   lobisomem: {
-    name: 'Lobisomem',
+    name: 'Lobo Amaldiçoado',
     cost: 4,
-    rarity: 'reliquia',
+    rarity: 'ouro',
     kind: 'troop',
-    text: 'Apanhou, virou bicho. Com pouca vida, bate e corre muito mais.',
-    tip: 'Junte com Frevo na hora da fúria.',
+    text: 'Quanto mais apanha, menos homem sobra.',
+    tip: 'Com pouca vida, bate e corre muito mais. Junte com a Bênção.',
     body: {
       hp: 940,
       dmg: 128,
@@ -387,12 +382,12 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       fury: true,
     },
   },
-  caipora: {
-    name: 'Caipora Montada',
+  princesa: {
+    name: 'Princesa do Cervo Branco',
     cost: 5,
-    rarity: 'reliquia',
+    rarity: 'ouro',
     kind: 'troop',
-    text: 'Atira montada num caititu. Se ela cai, o bicho segue bravo.',
+    text: 'Trocou a coroa pelo arco. Se ela cai, o cervo luta sozinho.',
     tip: 'São duas tropas numa carta só.',
     body: {
       hp: 640,
@@ -403,24 +398,24 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       radius: 46,
       hits: 'all',
       shot: true,
-      leaves: 'caititu',
+      leaves: 'cervo',
     },
   },
-  frevo: {
-    name: 'Passo de Frevo',
+  bencao: {
+    name: 'Bênção da Rainha',
     cost: 3,
-    rarity: 'reliquia',
+    rarity: 'ouro',
     kind: 'spell',
-    text: 'Sombrinha aberta: sua turma acelera e recupera o corpo.',
+    text: 'Luz dourada: seu exército acelera e fecha as feridas.',
     tip: 'Solte em cima do ataque que já chegou na torre.',
     spell: { radius: 320, delay: 6, party: 110, heal: 22 },
   },
-  fogueira: {
-    name: 'Fogueira de São João',
+  braseiro: {
+    name: 'Braseiro Rúnico',
     cost: 4,
-    rarity: 'reliquia',
+    rarity: 'ouro',
     kind: 'building',
-    text: 'Queima quem tenta pular, no chão ou voando baixo.',
+    text: 'As runas acendem e o ar em volta queima.',
     tip: 'Derrete turmas. Ponha no caminho, não atrás da torre.',
     body: {
       hp: 820,
@@ -435,13 +430,13 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       splash: 270,
     },
   },
-  perna: {
-    name: 'Perna Cabeluda',
+  gargula: {
+    name: 'Gárgula do Campanário',
     cost: 3,
-    rarity: 'reliquia',
+    rarity: 'ouro',
     kind: 'troop',
-    text: 'Assombração do Recife: uma perna só, pulando e dando rasteira.',
-    tip: 'Salta o riacho e empurra quem acerta.',
+    text: 'Pedra que acorda, salta o rio e cai com tudo.',
+    tip: 'Passa por cima da água e empurra quem acerta.',
     body: {
       hp: 700,
       dmg: 130,
@@ -454,13 +449,13 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       knock: 120,
     },
   },
-  boitata: {
-    name: 'Boitatá',
+  dragao: {
+    name: 'Dragão de Cinzas',
     cost: 6,
-    rarity: 'lenda',
+    rarity: 'coroa',
     kind: 'troop',
-    text: 'Cobra de fogo. O chão continua queimando depois que ela passa.',
-    tip: 'Quem a persegue anda em cima das brasas.',
+    text: 'Velho demais para voar, quente demais para encarar.',
+    tip: 'O chão continua queimando por onde ele passa.',
     body: {
       hp: 1750,
       dmg: 170,
@@ -472,19 +467,19 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       embers: 'trail',
     },
   },
-  mula: {
-    name: 'Mula sem Cabeça',
+  piromante: {
+    name: 'Piromante',
     cost: 5,
-    rarity: 'lenda',
+    rarity: 'coroa',
     kind: 'troop',
-    text: 'Labareda no lugar da cabeça, galope de assustar vila inteira.',
-    tip: 'O fogo atinge em área e deixa o chão em brasa.',
+    text: 'Aprendeu magia para acender velas. Exagerou.',
+    tip: 'A bola de fogo atinge em área e deixa brasas no chão.',
     body: {
-      hp: 1040,
-      dmg: 86,
+      hp: 960,
+      dmg: 80,
       hit: 30,
       range: 230,
-      speed: 6.4,
+      speed: 5.8,
       radius: 50,
       hits: 'ground',
       shot: true,
@@ -492,14 +487,14 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       embers: 'hit',
     },
   },
-  saci: {
-    name: 'Saci',
+  arquimago: {
+    name: 'Arquimago Errante',
     cost: 3,
-    rarity: 'lenda',
+    rarity: 'coroa',
     kind: 'troop',
     anywhere: true,
-    text: 'Vem no redemoinho e brota em qualquer canto do campo.',
-    tip: 'O redemoinho empurra quem estiver perto na chegada.',
+    text: 'Abre um portal e pisa em qualquer canto do campo.',
+    tip: 'A chegada empurra quem estiver perto.',
     body: {
       hp: 580,
       dmg: 128,
@@ -510,13 +505,13 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       hits: 'ground',
     },
   },
-  iara: {
-    name: 'Iara',
+  bruxa: {
+    name: 'Bruxa da Geada',
     cost: 4,
-    rarity: 'lenda',
+    rarity: 'coroa',
     kind: 'troop',
-    text: 'O canto amolece as pernas: quem ouve anda e bate devagar.',
-    tip: 'Atrás do Boi, ela segura a defesa inteira.',
+    text: 'O sopro dela congela as juntas: quem sente anda e bate devagar.',
+    tip: 'Atrás do Rei Caveira, ela segura a defesa inteira.',
     body: {
       hp: 510,
       dmg: 52,
@@ -531,12 +526,12 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
       swims: true,
     },
   },
-  boi: {
-    name: 'Boi de Festa',
+  rei: {
+    name: 'Rei Caveira',
     cost: 7,
-    rarity: 'lenda',
+    rarity: 'coroa',
     kind: 'troop',
-    text: 'Morre no meio do folguedo e levanta para dançar de novo.',
+    text: 'Morreu coroado. Levanta para reinar de novo.',
     tip: 'Só ataca construções. Levanta uma vez, com 45% da vida.',
     body: {
       hp: 2500,
@@ -552,44 +547,71 @@ export const PELEJA_CARDS: Record<PelejaCardId, PelejaCard> = {
 };
 
 /** Corpos que não são carta. */
-export const PELEJA_EXTRAS: Record<
-  'caititu' | 'violeiro' | 'coreto',
-  PelejaBody
-> = {
-  caititu: {
-    hp: 520,
-    dmg: 88,
-    hit: 20,
-    range: 35,
-    speed: 7,
-    radius: 38,
-    hits: 'ground',
-  },
-  violeiro: {
-    hp: 1450,
-    dmg: 50,
-    hit: 17,
-    range: 620,
-    speed: 0,
-    radius: 95,
-    hits: 'all',
-    shot: true,
-  },
-  coreto: {
-    hp: 2300,
-    dmg: 62,
-    hit: 20,
-    range: 580,
-    speed: 0,
-    radius: 130,
-    hits: 'all',
-    shot: true,
-  },
-};
+export const PELEJA_EXTRAS: Record<'cervo' | 'torre' | 'castelo', PelejaBody> =
+  {
+    cervo: {
+      hp: 520,
+      dmg: 88,
+      hit: 20,
+      range: 35,
+      speed: 7,
+      radius: 38,
+      hits: 'ground',
+    },
+    torre: {
+      hp: 1450,
+      dmg: 50,
+      hit: 17,
+      range: 620,
+      speed: 0,
+      radius: 95,
+      hits: 'all',
+      shot: true,
+    },
+    castelo: {
+      hp: 2300,
+      dmg: 62,
+      hit: 20,
+      range: 580,
+      speed: 0,
+      radius: 130,
+      hits: 'all',
+      shot: true,
+    },
+  };
 export const pelejaBody = (id: PelejaBodyId): PelejaBody =>
-  id === 'caititu' || id === 'violeiro' || id === 'coreto'
+  id === 'cervo' || id === 'torre' || id === 'castelo'
     ? PELEJA_EXTRAS[id]
     : PELEJA_CARDS[id].body!;
+
+/** Nome das cartas na primeira versão do jogo, para converter coleções salvas. */
+export const PELEJA_OLD_CARDS: Readonly<Record<string, PelejaCardId>> = {
+  barro: 'lanceiros',
+  rendeira: 'cacadoras',
+  calangos: 'ladroes',
+  urubus: 'corvos',
+  bode: 'javali',
+  zabumba: 'carrasco',
+  buscape: 'frasco',
+  vaqueiro: 'cavaleiro',
+  corposeco: 'conde',
+  carranca: 'balista',
+  forno: 'taverna',
+  rede: 'raizes',
+  caju: 'estrelas',
+  boto: 'corsaria',
+  fulozinha: 'dancarina',
+  curupira: 'reiladrao',
+  caipora: 'princesa',
+  frevo: 'bencao',
+  fogueira: 'braseiro',
+  perna: 'gargula',
+  boitata: 'dragao',
+  mula: 'piromante',
+  saci: 'arquimago',
+  iara: 'bruxa',
+  boi: 'rei',
+};
 
 // ----- Evolução das cartas ---------------------------------------------------
 
@@ -603,10 +625,10 @@ export const pelejaScale = (value: number, level: number): number =>
 const COPIES = [4, 8, 16, 30, 50, 80, 120, 170, 240];
 const COINS = [30, 70, 150, 300, 550, 900, 1400, 2100, 3000];
 const COPY_SHARE: Record<PelejaRarity, number> = {
-  folheto: 1,
-  xilo: 2,
-  reliquia: 5,
-  lenda: 12,
+  ferro: 1,
+  prata: 2,
+  ouro: 5,
+  coroa: 12,
 };
 /** Preço para sair de `level`; null no nível máximo. */
 export function pelejaUpgrade(

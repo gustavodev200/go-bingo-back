@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Namespace } from 'socket.io';
 import { userChannel } from '../contracts';
 
-/** Quem está com a Peleja aberta e o envio para os sockets de cada um. Uma instância, como os outros jogos. */
+/** Quem está com o jogo aberto e o envio para os sockets de cada um. Uma instância, como os outros jogos. */
 @Injectable()
 export class PelejaHub {
   private server: Namespace | null = null;

@@ -92,7 +92,7 @@ describe('Peleja', () => {
     const lb = await b.wait<PelejaLive>('peleja:match');
     expect([la.id, la.mode]).toEqual([lb.id, 'ranked']);
     expect([la.side, lb.side].sort()).toEqual([0, 1]);
-    const card = la.hand.cards.find((c) => c !== 'zabumba')!;
+    const card = la.hand.cards.find((c) => c !== 'carrasco')!;
     const y = la.side === 0 ? 1800 : 1000;
     expect(await a.raw('play', { card, x: 400, y })).toMatchObject({
       ok: false,
@@ -101,7 +101,7 @@ describe('Peleja', () => {
     expect(await a.raw('play', { card, x: 9999, y })).toMatchObject({
       error: { code: 'INVALID_MOVE' },
     });
-    const absent = 'saci';
+    const absent = 'arquimago';
     expect(await a.raw('play', { card: absent, x: 400, y })).toMatchObject({
       error: { message: 'Essa carta não está na sua mão' },
     });
@@ -142,7 +142,7 @@ describe('Peleja', () => {
     expect((await b.call('ranking', { scope: 'season' })).me).toBeNull();
   });
 
-  it('amigos: etiqueta, desafio, amistoso com níveis iguais e sem prêmio', async () => {
+  it('amigos: selo, desafio, amistoso com níveis iguais e sem prêmio', async () => {
     const a = await player('Ana');
     const b = await player('Bia');
     expect(await a.raw('challenge', { userId: b.id })).toMatchObject({
@@ -212,7 +212,7 @@ describe('Peleja', () => {
     expect(end.verdict.winner).toBe(1);
   }, 30_000);
 
-  it('envelopes, baralho e feira passam pelo servidor; dois cliques não abrem duas vezes', async () => {
+  it('baús, baralho e feira passam pelo servidor; dois cliques não abrem duas vezes', async () => {
     const a = await player('Ana');
     const both = await Promise.all([
       a.raw('open', { pack: 'feira' }),
@@ -222,7 +222,7 @@ describe('Peleja', () => {
     const { me } = await a.call('hello', {});
     expect(Object.keys(me.state.cards).length).toBeGreaterThanOrEqual(10);
     expect(
-      await a.raw('deck_save', { index: 0, cards: ['barro'] }),
+      await a.raw('deck_save', { index: 0, cards: ['lanceiros'] }),
     ).toMatchObject({ error: { code: 'INVALID_PAYLOAD' } });
     const twice = await Promise.all([
       a.raw('buy', { slot: 0 }),

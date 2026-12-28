@@ -87,9 +87,9 @@ describe('motor da Peleja', () => {
     }
   });
 
-  it('gasta o fôlego, recarrega e dobra no fim', () => {
+  it('gasta o mana, recarrega e dobra no fim', () => {
     const s = new PelejaSim([1, 1]);
-    drop(s, 0, 'boi', 900, 2000, 3);
+    drop(s, 0, 'rei', 900, 2000, 3);
     expect(s.spare(0)).toBe(-2000);
     run(s, 10);
     expect(s.breath[0]).toBeLessThan(300);
@@ -98,9 +98,9 @@ describe('motor da Peleja', () => {
     expect(s.regen(0)).toBe(36);
   });
 
-  it('terreiro dominado por um lado só acelera o fôlego dele', () => {
+  it('círculo de runas dominado por um lado só acelera o mana dele', () => {
     const s = new PelejaSim([1, 1]);
-    s.add({ t: 1, side: 0, card: 'zabumba', level: 1, x: 900, y: 1600 });
+    s.add({ t: 1, side: 0, card: 'carrasco', level: 1, x: 900, y: 1600 });
     run(s, 110);
     expect(s.yard.side).toBe(0);
     expect(s.regen(0)).toBeGreaterThan(s.regen(1));
@@ -108,47 +108,47 @@ describe('motor da Peleja', () => {
 
   it('só solta no próprio lado, até a torre rival cair', () => {
     const s = new PelejaSim([1, 1]);
-    expect(s.canDrop(0, 'barro', 300, 1700)).toBe(true);
-    expect(s.canDrop(0, 'barro', 300, 1000)).toBe(false);
-    expect(s.canDrop(0, 'saci', 300, 700)).toBe(true);
-    expect(s.canDrop(0, 'saci', 560, 1400)).toBe(false);
-    expect(s.canDrop(0, 'buscape', 560, 1400)).toBe(true);
-    expect(s.canDrop(1, 'barro', 300, 1000)).toBe(true);
-    expect(s.canDrop(0, 'carranca', 350, 2230)).toBe(false);
-    expect(s.canDrop(0, 'barro', NaN, 1700)).toBe(false);
+    expect(s.canDrop(0, 'lanceiros', 300, 1700)).toBe(true);
+    expect(s.canDrop(0, 'lanceiros', 300, 1000)).toBe(false);
+    expect(s.canDrop(0, 'arquimago', 300, 700)).toBe(true);
+    expect(s.canDrop(0, 'arquimago', 560, 1400)).toBe(false);
+    expect(s.canDrop(0, 'frasco', 560, 1400)).toBe(true);
+    expect(s.canDrop(1, 'lanceiros', 300, 1000)).toBe(true);
+    expect(s.canDrop(0, 'balista', 350, 2230)).toBe(false);
+    expect(s.canDrop(0, 'lanceiros', NaN, 1700)).toBe(false);
     s.tower(1, 1)!.hp = 0;
     s.step();
     expect(s.crowns()).toEqual([1, 0]);
-    expect(s.canDrop(0, 'barro', 300, 1000)).toBe(true);
-    expect(s.canDrop(0, 'barro', 1500, 1000)).toBe(false);
+    expect(s.canDrop(0, 'lanceiros', 300, 1000)).toBe(true);
+    expect(s.canDrop(0, 'lanceiros', 1500, 1000)).toBe(false);
   });
 
   it('poderes: boi levanta, caipora deixa o caititu, rede prende, iara deixa lento', () => {
     const s = new PelejaSim([1, 1]);
-    drop(s, 0, 'boi', 900, 2000);
-    drop(s, 0, 'caipora', 300, 2000);
+    drop(s, 0, 'rei', 900, 2000);
+    drop(s, 0, 'princesa', 300, 2000);
     s.breath[0] = 10_000;
     run(s, 30);
-    of(s, 'boi')[0].hp = 0;
-    of(s, 'caipora')[0].hp = 0;
+    of(s, 'rei')[0].hp = 0;
+    of(s, 'princesa')[0].hp = 0;
     s.step();
-    expect(of(s, 'boi')[0].hp).toBeGreaterThan(1000);
-    expect(of(s, 'caititu')).toHaveLength(1);
-    of(s, 'boi')[0].hp = 0;
+    expect(of(s, 'rei')[0].hp).toBeGreaterThan(1000);
+    expect(of(s, 'cervo')).toHaveLength(1);
+    of(s, 'rei')[0].hp = 0;
     s.step();
-    expect(of(s, 'boi')).toHaveLength(0);
-    const pig = of(s, 'caititu')[0];
-    drop(s, 1, 'rede', pig.x, pig.y);
+    expect(of(s, 'rei')).toHaveLength(0);
+    const pig = of(s, 'cervo')[0];
+    drop(s, 1, 'raizes', pig.x, pig.y);
     run(s, 14);
     const at = pig.y;
     run(s, 30);
     expect(pig.y).toBe(at);
-    drop(s, 1, 'iara', pig.x, 1100);
+    drop(s, 1, 'bruxa', pig.x, 1100);
     run(s, 80);
     expect(pig.slow).toBeGreaterThan(0);
   });
 
-  it('coreto no chão encerra com três; empate vai ao desempate e fecha no limite', () => {
+  it('castelo no chão encerra com três; empate vai ao desempate e fecha no limite', () => {
     const s = new PelejaSim([1, 1]);
     s.tower(1, 3)!.hp = 0;
     s.step();
