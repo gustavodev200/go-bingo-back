@@ -98,7 +98,7 @@ model Profile {
   coinTransactions    CoinTransaction[]
   matchResults        MatchResult[]
   diamondTransactions DiamondTransaction[]
-  reinosVillage       ReinosVillage?
+  peleja              PelejaPlayer?
 
   @@index([points(sort: Desc)])
 }
@@ -247,214 +247,72 @@ model SeasonPayout {
   @@unique([weekStart, rank])
 }
 
-// ----- Reinos da Mata (docs/reinos.md) -----
+// ----- Peleja (docs/peleja.md) -----
 
-enum ReinosClanAccess {
-  OPEN
-  REQUEST
-  CLOSED
+enum PelejaMode {
+  RANKED
+  FRIEND
+  CPU
 }
 
-enum ReinosRole {
-  LEADER
-  ELDER
-  MEMBER
-}
-
-enum ReinosBattleKind {
-  RAID
-  WAR
-}
-
-/// Vila de um jogador. Recursos nunca negativos (CHECK na migration); toda escrita trava a linha (FOR UPDATE).
-model ReinosVillage {
-  userId      String    @id @db.Uuid
-  /// Etiqueta pública para achar o jogador (#ABC1234).
-  tag         String    @unique @db.Char(7)
-  amber       Int
-  sap         Int
-  moon        Int       @default(0)
-  crystals    Int
-  xp          Int       @default(0)
-  trophies    Int       @default(0)
-  best        Int       @default(0)
-  tree        Int       @default(1)
-  /// ReinosVillageState (contracts/reinos).
-  state       Json
-  shieldUntil DateTime?
-  /// Sendo invadida até: ninguém mais ataca e o dono não mexe na vila.
-  lockedUntil DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  profile     Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  member       ReinosClanMember?
-  clanRequests ReinosClanRequest[]
-  donationAsks ReinosDonation[]
-  notices      ReinosNotice[]
-  messages     ReinosMessage[]
-  friendsSent  ReinosFriendship[]  @relation("sent")
-  friendsGot   ReinosFriendship[]  @relation("got")
-  attacks      ReinosBattle[]      @relation("attacks")
-  defenses     ReinosBattle[]      @relation("defenses")
-  seasons      ReinosSeasonScore[]
+/// Jogador da Peleja. Toda escrita trava a linha (FOR UPDATE); saldo e troféus nunca negativos (CHECK na migration).
+model PelejaPlayer {
+  userId       String             @id @db.Uuid
+  /// Etiqueta pública para achar o jogador (#ABC2345).
+  tag          String             @unique @db.Char(7)
+  coins        Int                @default(0)
+  trophies     Int                @default(0)
+  best         Int                @default(0)
+  wins         Int                @default(0)
+  losses       Int                @default(0)
+  draws        Int                @default(0)
+  streak       Int                @default(0)
+  /// Troféus ganhos no mês (AAAA-MM); vale só se a chave for a do mês corrente.
+  seasonKey    String             @default("") @db.VarChar(7)
+  seasonPoints Int                @default(0)
+  /// PelejaPlayerState (contracts/peleja).
+  state        Json
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  profile      Profile            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friendsSent  PelejaFriendship[] @relation("pelejaSent")
+  friendsGot   PelejaFriendship[] @relation("pelejaGot")
+  matchesA     PelejaMatch[]      @relation("pelejaA")
+  matchesB     PelejaMatch[]      @relation("pelejaB")
 
   @@index([trophies(sort: Desc)])
+  @@index([seasonKey, seasonPoints(sort: Desc)])
 }
 
-model ReinosClan {
-  id             String              @id @default(uuid()) @db.Uuid
-  name           String              @unique @db.VarChar(20)
-  description    String              @db.VarChar(140)
-  icon           String              @db.VarChar(12)
-  color          String              @db.VarChar(12)
-  access         ReinosClanAccess
-  xp             Int                 @default(0)
-  warWins        Int                 @default(0)
-  /// Na fila de guerra desde.
-  warSearchSince DateTime?
-  createdAt      DateTime            @default(now())
-  members        ReinosClanMember[]
-  requests       ReinosClanRequest[]
-  donations      ReinosDonation[]
-  messages       ReinosMessage[]
-  warsA          ReinosWar[]         @relation("clanA")
-  warsB          ReinosWar[]         @relation("clanB")
-
-  @@index([warSearchSince])
-}
-
-model ReinosClanMember {
-  userId   String        @id @db.Uuid
-  clanId   String        @db.Uuid
-  role     ReinosRole    @default(MEMBER)
-  donated  Int           @default(0)
-  received Int           @default(0)
-  joinedAt DateTime      @default(now())
-  village  ReinosVillage @relation(fields: [userId], references: [userId], onDelete: Cascade)
-  clan     ReinosClan    @relation(fields: [clanId], references: [id], onDelete: Cascade)
-
-  @@index([clanId])
-}
-
-model ReinosClanRequest {
-  clanId    String        @db.Uuid
-  userId    String        @db.Uuid
-  createdAt DateTime      @default(now())
-  clan      ReinosClan    @relation(fields: [clanId], references: [id], onDelete: Cascade)
-  village   ReinosVillage @relation(fields: [userId], references: [userId], onDelete: Cascade)
-
-  @@id([clanId, userId])
-  @@index([userId])
-}
-
-/// Pedido de guerreiros aberto (um por jogador).
-model ReinosDonation {
-  id        String        @id @default(uuid()) @db.Uuid
-  userId    String        @unique @db.Uuid
-  clanId    String        @db.Uuid
-  createdAt DateTime      @default(now())
-  village   ReinosVillage @relation(fields: [userId], references: [userId], onDelete: Cascade)
-  clan      ReinosClan    @relation(fields: [clanId], references: [id], onDelete: Cascade)
-
-  @@index([clanId])
-}
-
-/// clanId nulo = chat global.
-model ReinosMessage {
-  id        String        @id @default(uuid()) @db.Uuid
-  clanId    String?       @db.Uuid
-  userId    String        @db.Uuid
-  text      String        @db.VarChar(200)
-  createdAt DateTime      @default(now())
-  village   ReinosVillage @relation(fields: [userId], references: [userId], onDelete: Cascade)
-  clan      ReinosClan?   @relation(fields: [clanId], references: [id], onDelete: Cascade)
-
-  @@index([clanId, createdAt])
-}
-
-model ReinosNotice {
-  id        String        @id @default(uuid()) @db.Uuid
-  userId    String        @db.Uuid
-  kind      String        @db.VarChar(16)
-  text      String        @db.VarChar(200)
-  read      Boolean       @default(false)
-  createdAt DateTime      @default(now())
-  village   ReinosVillage @relation(fields: [userId], references: [userId], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-}
-
-model ReinosFriendship {
-  fromId    String        @db.Uuid
-  toId      String        @db.Uuid
-  accepted  Boolean       @default(false)
-  createdAt DateTime      @default(now())
-  from      ReinosVillage @relation("sent", fields: [fromId], references: [userId], onDelete: Cascade)
-  to        ReinosVillage @relation("got", fields: [toId], references: [userId], onDelete: Cascade)
+model PelejaFriendship {
+  fromId    String       @db.Uuid
+  toId      String       @db.Uuid
+  accepted  Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  from      PelejaPlayer @relation("pelejaSent", fields: [fromId], references: [userId], onDelete: Cascade)
+  to        PelejaPlayer @relation("pelejaGot", fields: [toId], references: [userId], onDelete: Cascade)
 
   @@id([fromId, toId])
   @@index([toId])
 }
 
-/// Uma invasão: `opponent` congela a vila no início e `commands` guarda o que o atacante mandou (serve de replay).
-model ReinosBattle {
-  id               String           @id @default(uuid()) @db.Uuid
-  kind             ReinosBattleKind
-  attackerId       String           @db.Uuid
-  /// null = aldeia selvagem ou guerra.
-  defenderId       String?          @db.Uuid
-  warId            String?          @db.Uuid
-  warSlot          Int?
-  opponent         Json
-  commands         Json             @default("[]")
-  /// ReinosBattleResult; null = em andamento.
-  result           Json?
-  stars            Int              @default(0)
-  destruction      Int              @default(0)
-  /// Troféus que o defensor perdeu (ou ganhou).
-  defenderTrophies Int              @default(0)
-  startedAt        DateTime         @default(now())
-  finishedAt       DateTime?
-  attacker         ReinosVillage    @relation("attacks", fields: [attackerId], references: [userId], onDelete: Cascade)
-  defender         ReinosVillage?   @relation("defenses", fields: [defenderId], references: [userId], onDelete: SetNull)
-  war              ReinosWar?       @relation(fields: [warId], references: [id], onDelete: Cascade)
+/// Partida encerrada. bId nulo = contra a máquina. winner: 0 = A, 1 = B, -1 = empate.
+model PelejaMatch {
+  id        String        @id @db.Uuid
+  mode      PelejaMode
+  aId       String        @db.Uuid
+  bId       String?       @db.Uuid
+  rivalName String?       @db.VarChar(40)
+  winner    Int
+  crownsA   Int
+  crownsB   Int
+  trophiesA Int           @default(0)
+  trophiesB Int           @default(0)
+  ticks     Int
+  createdAt DateTime      @default(now())
+  a         PelejaPlayer  @relation("pelejaA", fields: [aId], references: [userId], onDelete: Cascade)
+  b         PelejaPlayer? @relation("pelejaB", fields: [bId], references: [userId], onDelete: SetNull)
 
-  @@index([attackerId, startedAt])
-  @@index([defenderId, startedAt])
-  @@index([warId])
-  @@index([finishedAt])
-}
-
-/// sideA/sideB: escalação e vilas congeladas (WarSide em src/reinos/war.service). clanBId nulo = clã selvagem.
-model ReinosWar {
-  id        String         @id @default(uuid()) @db.Uuid
-  clanAId   String?        @db.Uuid
-  clanBId   String?        @db.Uuid
-  sideA     Json
-  sideB     Json
-  startedAt DateTime       @default(now())
-  endsAt    DateTime
-  settledAt DateTime?
-  starsA    Int            @default(0)
-  starsB    Int            @default(0)
-  clanA     ReinosClan?    @relation("clanA", fields: [clanAId], references: [id], onDelete: SetNull)
-  clanB     ReinosClan?    @relation("clanB", fields: [clanBId], references: [id], onDelete: SetNull)
-  battles   ReinosBattle[]
-
-  @@index([clanAId, startedAt])
-  @@index([clanBId, startedAt])
-  @@index([settledAt, endsAt])
-}
-
-/// Troféus conquistados no mês (seasonKey = AAAA-MM); prize = cristais já pagos.
-model ReinosSeasonScore {
-  userId    String        @db.Uuid
-  seasonKey String        @db.Char(7)
-  points    Int           @default(0)
-  prize     Int?
-  village   ReinosVillage @relation(fields: [userId], references: [userId], onDelete: Cascade)
-
-  @@id([userId, seasonKey])
-  @@index([seasonKey, points(sort: Desc)])
+  @@index([aId, createdAt])
+  @@index([bId, createdAt])
 }
