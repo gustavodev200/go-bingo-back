@@ -27,14 +27,14 @@ export const PelejaEvents = {
 // ----- Patentes --------------------------------------------------------------
 
 export const PELEJA_RANKS = [
-  { name: 'Aprendiz', from: 0 },
-  { name: 'Folheteiro', from: 150 },
-  { name: 'Cantador', from: 350 },
-  { name: 'Violeiro', from: 600 },
-  { name: 'Repentista', from: 900 },
-  { name: 'Mestre de Feira', from: 1300 },
-  { name: 'Mestre dos Mestres', from: 1800 },
-  { name: 'Lenda do Sertão', from: 2400 },
+  { name: 'Escudeiro', from: 0 },
+  { name: 'Sentinela', from: 150 },
+  { name: 'Cavaleiro', from: 350 },
+  { name: 'Capitão', from: 600 },
+  { name: 'Barão', from: 900 },
+  { name: 'Duque', from: 1300 },
+  { name: 'Príncipe', from: 1800 },
+  { name: 'Lenda das Cinzas', from: 2400 },
 ] as const;
 export interface PelejaRankInfo {
   tier: number;
@@ -69,12 +69,12 @@ export function pelejaTrophies(
   return Math.max(pelejaRank(mine).from, mine - (20 - gap)) - mine;
 }
 
-// ----- Envelopes, prêmios e feira -------------------------------------------
+// ----- Baús, prêmios e feira -------------------------------------------
 
 export const PELEJA_PACKS = {
-  feira: { name: 'Envelope da Feira', draws: 3, coins: [20, 45] },
-  diario: { name: 'Envelope do Dia', draws: 4, coins: [40, 80] },
-  patente: { name: 'Envelope de Patente', draws: 6, coins: [100, 180] },
+  feira: { name: 'Baú de Guerra', draws: 3, coins: [20, 45] },
+  diario: { name: 'Baú do Dia', draws: 4, coins: [40, 80] },
+  patente: { name: 'Baú Real', draws: 6, coins: [100, 180] },
 } as const;
 export type PelejaPack = keyof typeof PELEJA_PACKS;
 /** Chance de cada raridade por sorteio (em mil). Relíquia e Lenda saem a partir da patente indicada. */
@@ -82,39 +82,39 @@ export const PELEJA_ODDS: Record<
   PelejaRarity,
   { weight: number; tier: number; copies: readonly [number, number] }
 > = {
-  folheto: { weight: 600, tier: 0, copies: [4, 9] },
-  xilo: { weight: 270, tier: 0, copies: [2, 5] },
-  reliquia: { weight: 100, tier: 1, copies: [1, 3] },
-  lenda: { weight: 30, tier: 2, copies: [1, 2] },
+  ferro: { weight: 600, tier: 0, copies: [4, 9] },
+  prata: { weight: 270, tier: 0, copies: [2, 5] },
+  ouro: { weight: 100, tier: 1, copies: [1, 3] },
+  coroa: { weight: 30, tier: 2, copies: [1, 2] },
 };
-/** A cada tantos envelopes, um traz carta inédita garantida (se ainda faltar alguma liberada). */
+/** A cada tantos baús, um traz carta inédita garantida (se ainda faltar alguma liberada). */
 export const PELEJA_NEW_CARD_EVERY = 3;
 export const PELEJA_PRIZES = {
   ranked: { win: 30, draw: 15, loss: 10, packsPerDay: 6 },
   cpu: { win: 12, draw: 5, loss: 5, packsPerDay: 2, paidPerDay: 15 },
 } as const;
 export const PELEJA_OFFER_PRICE: Record<PelejaRarity, number> = {
-  folheto: 6,
-  xilo: 18,
-  reliquia: 60,
-  lenda: 220,
+  ferro: 6,
+  prata: 18,
+  ouro: 60,
+  coroa: 220,
 };
 
 export const PELEJA_DECK_SIZE = 8;
 export const PELEJA_DECKS = 3;
 export const PELEJA_STARTERS: readonly PelejaCardId[] = [
-  'barro', 'rendeira', 'calangos', 'urubus', 'bode', 'zabumba', 'buscape', 'vaqueiro', 'carranca',
+  'lanceiros', 'cacadoras', 'ladroes', 'corvos', 'javali', 'carrasco', 'frasco', 'cavaleiro', 'balista',
 ]; // prettier-ignore
 export const PELEJA_FIRST_DECK: readonly PelejaCardId[] = [
-  'barro', 'rendeira', 'calangos', 'urubus', 'bode', 'buscape', 'vaqueiro', 'carranca',
+  'lanceiros', 'cacadoras', 'ladroes', 'corvos', 'javali', 'frasco', 'cavaleiro', 'balista',
 ]; // prettier-ignore
 export const PELEJA_EMOTES = [
-  'Oxente!',
-  'Vixe Maria!',
-  'Arretado!',
-  'Simbora!',
-  'Boa peleja!',
-  'Valeu!',
+  'À guerra!',
+  'Bruxaria!',
+  'Pela coroa!',
+  'Está cercado!',
+  'Boa luta!',
+  'Com honra!',
 ] as const;
 export const pelejaDeckCost = (deck: readonly PelejaCardId[]) =>
   deck.reduce((sum, id) => sum + PELEJA_CARDS[id].cost, 0) /
@@ -138,7 +138,7 @@ export interface PelejaPlayerState {
   decks: PelejaCardId[][];
   deck: number;
   packs: Record<PelejaPack, number>;
-  /** Envelopes abertos desde a última carta inédita. */
+  /** Baús abertos desde a última carta inédita. */
   dry: number;
   /** Contadores do dia (AAAA-MM-DD, horário de Brasília). */
   day: {
@@ -238,7 +238,7 @@ export interface PelejaChallenge {
 export interface PelejaLoot {
   coins: number;
   cards: { card: PelejaCardId; copies: number; fresh: boolean }[];
-  /** Cópias além do nível máximo viram tostões. */
+  /** Cópias além do nível máximo viram florins. */
   refund: number;
 }
 /** O que o aparelho encontra ao conectar. */
@@ -286,7 +286,7 @@ export const PELEJA_OPS = {
       .trim()
       .toUpperCase()
       .transform((t) => t.replace(/^#/, ''))
-      .pipe(z.string().regex(/^[A-Z2-9]{7}$/, 'Etiqueta inválida')),
+      .pipe(z.string().regex(/^[A-Z2-9]{7}$/, 'Selo inválido')),
   }),
   friend_accept: user,
   friend_remove: user,

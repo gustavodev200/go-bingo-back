@@ -41,7 +41,7 @@ const CHALLENGE_TTL_MS = 45_000;
 /** Sem ninguém conectado por este tempo, a partida em andamento é entregue. */
 const GONE_MS = 60_000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const BOT_NAMES = ['Boneco de Mestre Zuza', 'Espantalho Valente', 'Mamulengo Teimoso', 'Boneca de Pano Brava']; // prettier-ignore
+const BOT_NAMES = ['Armadura Vazia', 'Cavaleiro de Palha', 'Espantalho de Ferro', 'Sentinela de Pedra']; // prettier-ignore
 
 interface Seat {
   userId: string | null;
@@ -164,9 +164,9 @@ export class PelejaMatchService
     if (!(await this.players.areFriends(userId, targetId)))
       throw new DomainError('INVALID_STATE', 'Só dá para desafiar amigos');
     if (!this.hub.isOnline(targetId))
-      throw new DomainError('INVALID_STATE', 'Seu amigo não está com a Peleja aberta'); // prettier-ignore
+      throw new DomainError('INVALID_STATE', 'Seu amigo não está com o jogo aberto'); // prettier-ignore
     if (this.isBusy(targetId))
-      throw new DomainError('GAME_IN_PROGRESS', 'Seu amigo está no meio de uma peleja'); // prettier-ignore
+      throw new DomainError('GAME_IN_PROGRESS', 'Seu amigo está no meio de um duelo'); // prettier-ignore
     const me = await this.players.me(userId);
     this.challenges.set(`${userId}:${targetId}`, Date.now());
     this.hub.send(targetId, PelejaEvents.CHALLENGE, {
@@ -204,12 +204,12 @@ export class PelejaMatchService
 
   private mustBeFree(userId: string): void {
     if (this.isBusy(userId) || this.entering.has(userId))
-      throw new DomainError('GAME_IN_PROGRESS', 'Termine a peleja atual primeiro'); // prettier-ignore
+      throw new DomainError('GAME_IN_PROGRESS', 'Termine o duelo atual primeiro'); // prettier-ignore
   }
   private async enter(ids: string[], open: () => Promise<void>): Promise<void> {
     for (const id of ids)
       if (this.isBusy(id) || this.entering.has(id))
-        throw new DomainError('GAME_IN_PROGRESS', 'Alguém já está em outra peleja'); // prettier-ignore
+        throw new DomainError('GAME_IN_PROGRESS', 'Alguém já está em outro duelo'); // prettier-ignore
     for (const id of ids) this.entering.add(id);
     try {
       await open();
@@ -331,12 +331,12 @@ export class PelejaMatchService
     const seat = m.seats[side];
     const { sim } = m;
     if (sim.verdict || Date.now() < m.startsAt)
-      throw new DomainError('INVALID_STATE', 'A peleja não está valendo');
+      throw new DomainError('INVALID_STATE', 'O duelo não está valendo');
     const slot = seat.pile.indexOf(card);
     if (slot < 0 || slot > 3)
       throw new DomainError('INVALID_MOVE', 'Essa carta não está na sua mão');
     if (sim.spare(side) < PELEJA_CARDS[card].cost * 1000)
-      throw new DomainError('INVALID_MOVE', 'Falta fôlego');
+      throw new DomainError('INVALID_MOVE', 'Falta mana');
     if (!sim.canDrop(side, card, x, y))
       throw new DomainError('INVALID_MOVE', 'Não dá para soltar aí');
     // A carta jogada vai para o fim; a próxima ocupa o lugar dela na mão.
@@ -376,7 +376,7 @@ export class PelejaMatchService
   }
   private current(userId: string): Match {
     const m = this.byUser.get(userId);
-    if (!m) throw new DomainError('NOT_FOUND', 'Nenhuma peleja em andamento');
+    if (!m) throw new DomainError('NOT_FOUND', 'Nenhum duelo em andamento');
     return m;
   }
 

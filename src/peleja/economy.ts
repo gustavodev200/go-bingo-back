@@ -7,6 +7,7 @@ import {
   PELEJA_NEW_CARD_EVERY,
   PELEJA_ODDS,
   PELEJA_OFFER_PRICE,
+  PELEJA_OLD_CARDS,
   PELEJA_PACKS,
   PELEJA_PRIZES,
   PELEJA_RARITIES,
@@ -81,6 +82,16 @@ export function newPlayer(now: number): Purse {
   };
 }
 
+/** Coleção salva com os nomes antigos das cartas passa para os atuais; repetir não muda nada. */
+export function modernize(state: PelejaPlayerState): PelejaPlayerState {
+  const now = (id: string) => PELEJA_OLD_CARDS[id] ?? (id as PelejaCardId);
+  state.cards = Object.fromEntries(
+    Object.entries(state.cards).map(([id, own]) => [now(id), own]),
+  );
+  state.decks = state.decks.map((deck) => deck.map(now));
+  return state;
+}
+
 /** Vira o dia e a temporada quando preciso. */
 export function settle(p: Purse, now: number): void {
   if (p.state.day.key !== dayKey(now)) p.state.day = newDay(dayKey(now));
@@ -113,11 +124,11 @@ export function upgrade(p: Purse, card: PelejaCardId): void {
 
 function pay(p: Purse, coins: number): void {
   if (p.coins < coins)
-    throw new DomainError('INSUFFICIENT_COINS', 'Faltam tostões');
+    throw new DomainError('INSUFFICIENT_COINS', 'Faltam florins');
   p.coins -= coins;
 }
 
-/** Entrega cópias; o que passar do nível máximo volta como tostões. */
+/** Entrega cópias; o que passar do nível máximo volta como florins. */
 export function give(
   p: Purse,
   card: PelejaCardId,
@@ -165,7 +176,7 @@ export function openPack(
   random: RandomInt,
 ): PelejaLoot {
   if (p.state.packs[pack] <= 0)
-    throw new DomainError('INVALID_STATE', 'Nenhum envelope desse para abrir');
+    throw new DomainError('INVALID_STATE', 'Nenhum baú desse para abrir');
   p.state.packs[pack]--;
   const def = PELEJA_PACKS[pack];
   const open = unlocked(p);
@@ -204,7 +215,7 @@ export function openPack(
 
 export function claimDaily(p: Purse): void {
   if (p.state.day.daily)
-    throw new DomainError('INVALID_STATE', 'O envelope de hoje já foi seu');
+    throw new DomainError('INVALID_STATE', 'O baú de hoje já foi seu');
   p.state.day.daily = true;
   p.state.packs.diario++;
 }
@@ -219,13 +230,13 @@ export function offers(userId: string, p: Purse): PelejaOffer[] {
     return Math.floor((seed / 4294967296) * max);
   };
   const open = unlocked(p);
-  const plan: PelejaRarity[] = ['folheto', 'folheto', 'xilo', open.at(-1)!];
+  const plan: PelejaRarity[] = ['ferro', 'ferro', 'prata', open.at(-1)!];
   const used = new Set<PelejaCardId>();
   return plan.map((rarity, slot) => {
     const pool = of(rarity).filter((c) => !used.has(c));
     const card = pool[roll(pool.length)];
     used.add(card);
-    const copies = { folheto: 10, xilo: 5, reliquia: 2, lenda: 1 }[rarity];
+    const copies = { ferro: 10, prata: 5, ouro: 2, coroa: 1 }[rarity];
     return {
       card,
       copies,

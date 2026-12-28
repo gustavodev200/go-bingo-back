@@ -70,7 +70,7 @@ export class PelejaPlayerService {
         return;
       } catch (error) {
         if (!isUniqueViolation(error) || attempt >= 4) throw error;
-        // Outra aba criou o jogador, ou a etiqueta (raríssimo) repetiu.
+        // Outra aba criou o jogador, ou o selo (raríssimo) repetiu.
         if (await exists()) return;
       }
     }
@@ -319,10 +319,9 @@ export class PelejaPlayerService {
       where: { tag },
       select: { userId: true },
     });
-    if (!target)
-      throw new DomainError('NOT_FOUND', 'Ninguém com essa etiqueta');
+    if (!target) throw new DomainError('NOT_FOUND', 'Ninguém com esse selo');
     if (target.userId === userId)
-      throw new DomainError('INVALID_STATE', 'Essa etiqueta é a sua');
+      throw new DomainError('INVALID_STATE', 'Esse selo é o seu');
     const count = await this.prisma.pelejaFriendship.count({
       where: { OR: [{ fromId: userId }, { toId: userId }] },
     });
@@ -374,7 +373,9 @@ function load(row: PelejaPlayer): Loaded {
     streak: row.streak,
     seasonKey: row.seasonKey,
     seasonPoints: row.seasonPoints,
-    state: structuredClone(row.state) as unknown as PelejaPlayerState,
+    state: eco.modernize(
+      structuredClone(row.state) as unknown as PelejaPlayerState,
+    ),
   };
 }
 function one(all: Map<string, Loaded>, userId: string): Loaded {

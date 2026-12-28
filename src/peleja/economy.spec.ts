@@ -12,7 +12,7 @@ const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a));
 
 describe('economia da Peleja', () => {
   it('patentes: divisões, piso e troféus por diferença', () => {
-    expect(pelejaRank(0)).toMatchObject({ name: 'Aprendiz', division: 'III' });
+    expect(pelejaRank(0)).toMatchObject({ name: 'Escudeiro', division: 'III' });
     expect(pelejaRank(149).division).toBe('I');
     expect(pelejaRank(99_999)).toMatchObject({ next: null, division: '' });
     expect(pelejaTrophies(500, 500, 'win')).toBe(30);
@@ -23,16 +23,16 @@ describe('economia da Peleja', () => {
     expect(pelejaTrophies(0, 600, 'loss')).toBe(0);
   });
 
-  it('envelope: garante carta inédita e respeita a raridade da patente', () => {
+  it('baú: garante carta inédita e respeita a raridade da patente', () => {
     const p = eco.newPlayer(NOW);
     const first = eco.openPack(p, 'feira', rnd);
     expect(first.cards).toHaveLength(3);
     expect(first.cards.some((c) => c.fresh)).toBe(true);
-    expect(() => eco.openPack(p, 'feira', rnd)).toThrow('Nenhum envelope');
+    expect(() => eco.openPack(p, 'feira', rnd)).toThrow('Nenhum baú');
     for (let i = 0; i < 200; i++) {
       p.state.packs.patente = 1;
       for (const { card } of eco.openPack(p, 'patente', rnd).cards)
-        expect(['folheto', 'xilo']).toContain(PELEJA_CARDS[card].rarity);
+        expect(['ferro', 'prata']).toContain(PELEJA_CARDS[card].rarity);
     }
     p.best = 2400;
     for (let i = 0; i < 60; i++) {
@@ -42,21 +42,21 @@ describe('economia da Peleja', () => {
     expect(Object.keys(p.state.cards)).toHaveLength(26);
   });
 
-  it('melhoria cobra cópias e tostões; no máximo, cópias viram tostões', () => {
+  it('melhoria cobra cópias e florins; no máximo, cópias viram florins', () => {
     const p = eco.newPlayer(NOW);
-    expect(() => eco.upgrade(p, 'barro')).toThrow('Faltam cópias');
-    eco.give(p, 'barro', 5);
-    eco.upgrade(p, 'barro');
-    expect(p.state.cards.barro).toEqual({ l: 2, n: 1 });
+    expect(() => eco.upgrade(p, 'lanceiros')).toThrow('Faltam cópias');
+    eco.give(p, 'lanceiros', 5);
+    eco.upgrade(p, 'lanceiros');
+    expect(p.state.cards.lanceiros).toEqual({ l: 2, n: 1 });
     expect(p.coins).toBe(70);
-    eco.give(p, 'barro', 50);
+    eco.give(p, 'lanceiros', 50);
     p.coins = 0;
-    expect(() => eco.upgrade(p, 'barro')).toThrow('Faltam tostões');
-    p.state.cards.barro = { l: 10, n: 0 };
-    expect(eco.give(p, 'barro', 4).refund).toBeGreaterThan(0);
-    expect(p.state.cards.barro.n).toBe(0);
-    expect(() => eco.upgrade(p, 'barro')).toThrow('nível máximo');
-    expect(() => eco.upgrade(p, 'saci')).toThrow('ainda não tem');
+    expect(() => eco.upgrade(p, 'lanceiros')).toThrow('Faltam florins');
+    p.state.cards.lanceiros = { l: 10, n: 0 };
+    expect(eco.give(p, 'lanceiros', 4).refund).toBeGreaterThan(0);
+    expect(p.state.cards.lanceiros.n).toBe(0);
+    expect(() => eco.upgrade(p, 'lanceiros')).toThrow('nível máximo');
+    expect(() => eco.upgrade(p, 'arquimago')).toThrow('ainda não tem');
   });
 
   it('prêmios: ranqueada sobe patente, amistoso não paga, treino tem teto', () => {
@@ -66,7 +66,7 @@ describe('economia da Peleja', () => {
     expect(win).toMatchObject({
       trophies: 30,
       pack: 'feira',
-      promoted: 'Folheteiro',
+      promoted: 'Sentinela',
     });
     expect(p.state.packs).toMatchObject({ feira: 2, patente: 1 });
     expect(eco.reward(p, 'ranked', 'win', 0, true)).toMatchObject({
@@ -105,6 +105,22 @@ describe('economia da Peleja', () => {
 
   it('baralho só aceita carta que o jogador tem', () => {
     const p = eco.newPlayer(NOW);
-    expect(() => eco.saveDeck(p, 0, ['saci'])).toThrow('ainda não tem');
+    expect(() => eco.saveDeck(p, 0, ['arquimago'])).toThrow('ainda não tem');
+  });
+
+  it('converte coleção salva com os nomes antigos, sem perder nada', () => {
+    const p = eco.newPlayer(NOW);
+    const old = {
+      ...p.state,
+      cards: { barro: { l: 3, n: 2 }, saci: { l: 2, n: 1 }, lobisomem: { l: 1, n: 0 } },
+      decks: [['barro', 'saci', 'lobisomem']],
+    } as unknown as typeof p.state; // prettier-ignore
+    const state = eco.modernize(eco.modernize(old));
+    expect(state.cards).toEqual({
+      lanceiros: { l: 3, n: 2 },
+      arquimago: { l: 2, n: 1 },
+      lobisomem: { l: 1, n: 0 },
+    });
+    expect(state.decks).toEqual([['lanceiros', 'arquimago', 'lobisomem']]);
   });
 });

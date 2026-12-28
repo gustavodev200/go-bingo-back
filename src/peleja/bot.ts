@@ -16,7 +16,7 @@ export interface BotMove {
 }
 
 /**
- * Máquina do treino: defende quem atravessou, guarda fôlego e empurra por um
+ * Máquina do treino: defende quem atravessou, guarda mana e empurra por um
  * lado. Vê só o que um jogador vê (campo e a própria mão).
  */
 export function botThink(
