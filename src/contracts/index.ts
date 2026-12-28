@@ -12,8 +12,6 @@ export * from './gauderio';
 export * from './infiltrado';
 export * from './presence';
 export * from './profile';
-export * from './reinos';
-export * from './reinos-battle';
 export * from './room';
 export * from './snake';
 export * from './tacada';
