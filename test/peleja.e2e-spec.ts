@@ -203,10 +203,11 @@ describe('Peleja', () => {
     const live = await a.wait<PelejaLive>('peleja:match');
     expect(live.players[1].userId).toBeNull();
     begin(live.id, 3300 + 240_000);
-    let bot = 0;
     const end = await a.wait<PelejaEnd>('peleja:end', 20_000);
-    bot = a.seen.filter((e) => e.event === 'peleja:move').length;
-    expect(bot).toBeGreaterThan(8);
+    // Contra alguém parado ela pode vencer com poucas cartas.
+    const bot = a.seen.filter((e) => e.event === 'peleja:move').length;
+    expect(bot).toBeGreaterThan(2);
+    expect(end.verdict.crowns[1]).toBeGreaterThan(0);
     expect(end).toMatchObject({ mode: 'cpu', trophies: 0 });
     expect(end.verdict.winner).toBe(1);
   }, 30_000);
