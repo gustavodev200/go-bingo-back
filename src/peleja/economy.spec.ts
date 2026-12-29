@@ -3,6 +3,7 @@ import {
   PELEJA_CARDS,
   PELEJA_OLD_CARDS,
   PELEJA_PRIZES,
+  pelejaLevel,
   PELEJA_RANKS,
   pelejaRank,
   pelejaTrophies,
@@ -47,43 +48,77 @@ describe('economia da Peleja', () => {
 
   it('melhoria cobra cópias e florins; no máximo, cópias viram florins', () => {
     const p = eco.newPlayer(NOW);
-    expect(() => eco.upgrade(p, 'faiscas')).toThrow('Faltam cópias');
-    eco.give(p, 'faiscas', 5);
-    eco.upgrade(p, 'faiscas');
-    expect(p.state.cards.faiscas).toEqual({ l: 2, n: 1 });
+    expect(() => eco.upgrade(p, 'recrutas')).toThrow('Faltam cópias');
+    eco.give(p, 'recrutas', 5);
+    eco.upgrade(p, 'recrutas');
+    expect(p.state.cards.recrutas).toEqual({ l: 2, n: 1 });
     expect(p.coins).toBe(70);
-    eco.give(p, 'faiscas', 50);
+    eco.give(p, 'recrutas', 50);
     p.coins = 0;
-    expect(() => eco.upgrade(p, 'faiscas')).toThrow('Faltam florins');
-    p.state.cards.faiscas = { l: 10, n: 0 };
-    expect(eco.give(p, 'faiscas', 4).refund).toBeGreaterThan(0);
-    expect(p.state.cards.faiscas.n).toBe(0);
-    expect(() => eco.upgrade(p, 'faiscas')).toThrow('nível máximo');
-    expect(() => eco.upgrade(p, 'mascara')).toThrow('ainda não tem');
+    expect(() => eco.upgrade(p, 'recrutas')).toThrow('Faltam florins');
+    p.state.cards.recrutas = { l: 10, n: 0 };
+    expect(eco.give(p, 'recrutas', 4).refund).toBeGreaterThan(0);
+    expect(p.state.cards.recrutas.n).toBe(0);
+    expect(() => eco.upgrade(p, 'recrutas')).toThrow('nível máximo');
+    expect(() => eco.upgrade(p, 'ninguem')).toThrow('ainda não tem');
   });
 
-  it('prêmios: ranqueada sobe patente, amistoso não paga, treino tem teto', () => {
+  it('prêmios: ranqueada sobe patente, amistoso paga presença, tudo tem teto', () => {
     const p = eco.newPlayer(NOW);
     p.trophies = p.best = PELEJA_RANKS[1].from - 10;
-    const win = eco.reward(p, 'ranked', 'win', p.trophies);
+    const win = eco.reward(p, {
+      mode: 'ranked',
+      result: 'win',
+      rival: p.trophies,
+    });
     expect(win).toMatchObject({
       trophies: 30,
       pack: 'feira',
       promoted: 'Aprendiz',
     });
-    expect(p.state.packs).toMatchObject({ feira: 2, patente: 1 });
-    expect(eco.reward(p, 'ranked', 'win', 0, true)).toMatchObject({
-      trophies: 0,
-      coins: 0,
-      pack: null,
-    });
+    expect(p.state.packs).toMatchObject({ feira: 3, patente: 1 });
+    expect(
+      eco.reward(p, { mode: 'ranked', result: 'win', rival: 0, farmed: true }),
+    ).toMatchObject({ trophies: 0, coins: 30, xp: 60, pack: null });
+    let paid = 1;
+    for (let i = 0; i < 20; i++)
+      if (eco.reward(p, { mode: 'friend', result: 'loss', rival: 0 }).coins)
+        paid++;
+    expect(paid).toBe(PELEJA_PRIZES.friend.paidPerDay);
     const coins = p.coins;
-    expect(eco.reward(p, 'friend', 'win', 0).coins).toBe(0);
-    expect(p.coins).toBe(coins);
-    for (let i = 0; i < 40; i++) eco.reward(p, 'cpu', 'win', 0);
+    for (let i = 0; i < 40; i++)
+      eco.reward(p, { mode: 'cpu', result: 'win', rival: 0 });
     const { win: each, paidPerDay } = PELEJA_PRIZES.cpu;
     expect(p.coins).toBe(coins + each * paidPerDay);
     expect(p.trophies).toBe(PELEJA_RANKS[1].from + 20);
+  });
+
+  it('ganhar e perder pagam as mesmas 30 moedas; vencer dá troféu e mais XP', () => {
+    const [a, b] = [eco.newPlayer(NOW), eco.newPlayer(NOW)];
+    a.trophies = a.best = b.trophies = b.best = 100;
+    const won = eco.reward(a, { mode: 'ranked', result: 'win', rival: 100 });
+    const lost = eco.reward(b, { mode: 'ranked', result: 'loss', rival: 100 });
+    expect([won.coins, lost.coins]).toEqual([30, 30]);
+    expect(won.trophies).toBeGreaterThan(0);
+    expect(lost.trophies).toBeLessThan(0);
+    expect(won.xp).toBeGreaterThan(lost.xp);
+    // 100 XP fecham o nível 1 e rendem uma cápsula, além da cápsula da vitória.
+    expect(won.leveled).toBe(2);
+    expect(a.state.packs.feira).toBe(3);
+    const quit = eco.reward(b, {
+      mode: 'ranked',
+      result: 'loss',
+      rival: 100,
+      unpaid: true,
+    });
+    expect(quit).toMatchObject({ coins: 0, xp: 0 });
+    expect(quit.trophies).toBeLessThan(0);
+  });
+
+  it('nível cresce sem fim e nunca pula XP', () => {
+    expect(pelejaLevel(0)).toEqual({ level: 1, into: 0, need: 100 });
+    expect(pelejaLevel(239)).toEqual({ level: 2, into: 139, need: 140 });
+    expect(pelejaLevel(240)).toEqual({ level: 3, into: 0, need: 180 });
   });
 
   it('dia vira à meia-noite de Brasília; feira é fixa no dia e vende uma vez', () => {
@@ -108,7 +143,7 @@ describe('economia da Peleja', () => {
 
   it('baralho só aceita carta que o jogador tem', () => {
     const p = eco.newPlayer(NOW);
-    expect(() => eco.saveDeck(p, 0, ['mascara'])).toThrow('ainda não tem');
+    expect(() => eco.saveDeck(p, 0, ['ninguem'])).toThrow('ainda não tem');
   });
 
   it('converte coleção salva com os nomes antigos, sem perder nada', () => {
@@ -120,14 +155,14 @@ describe('economia da Peleja', () => {
     } as unknown as typeof p.state; // prettier-ignore
     const state = eco.modernize(eco.modernize(old));
     expect(state.cards).toEqual({
-      faiscas: { l: 3, n: 2 },
-      mascara: { l: 2, n: 1 },
-      ramiro: { l: 1, n: 0 },
+      recrutas: { l: 3, n: 2 },
+      ninguem: { l: 2, n: 1 },
+      estopim: { l: 1, n: 0 },
     });
-    expect(state.decks).toEqual([['faiscas', 'mascara', 'ramiro']]);
+    expect(state.decks).toEqual([['recrutas', 'ninguem', 'estopim']]);
   });
 
-  it('oitenta cartas, sete por mundo e um chefe travado por patente', () => {
+  it('oitenta cartas, sete por equipe e um chefe travado por patente', () => {
     const bosses = PELEJA_CARD_IDS.filter((c) => PELEJA_CARDS[c].unlock);
     expect(PELEJA_CARD_IDS.length - bosses.length).toBe(70);
     expect(new Set(bosses.map((c) => PELEJA_CARDS[c].world)).size).toBe(10);
@@ -143,17 +178,27 @@ describe('economia da Peleja', () => {
         expect(pelejaUnlocked(card, 2)).toBe(true);
     }
     expect(p.state.cards.zenite).toBeUndefined();
-    expect(p.state.cards.tufao).toBeDefined();
+    expect(p.state.cards.furacao).toBeDefined();
   });
 
   it('toda carta antiga vira uma atual, sem juntar duas da mesma versão', () => {
     const now = Object.entries(PELEJA_OLD_CARDS);
-    expect(now).toHaveLength(51);
     for (const [old, card] of now) {
       expect(PELEJA_CARDS[card]).toBeDefined();
       expect(old in PELEJA_CARDS).toBe(false);
-      expect(PELEJA_CARDS[card].unlock).toBeUndefined();
     }
-    expect(new Set(now.slice(0, 26).map(([, c]) => c)).size).toBe(26);
+    // Três versões anteriores: 26, 25 e 77 cartas com nome trocado.
+    expect(now).toHaveLength(128);
+    for (const [from, to] of [
+      [0, 26],
+      [26, 51],
+      [51, 128],
+    ]) {
+      const cards = now.slice(from, to).map(([, c]) => c);
+      expect(new Set(cards).size).toBe(to - from);
+      // Só quem já tinha um chefe (última versão) recebe um chefe.
+      if (to <= 51)
+        for (const c of cards) expect(PELEJA_CARDS[c].unlock).toBeUndefined();
+    }
   });
 });

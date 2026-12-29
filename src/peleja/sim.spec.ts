@@ -1,4 +1,5 @@
 import {
+  PELEJA_STARTERS,
   PELEJA_CARD_IDS,
   PELEJA_CARDS,
   PELEJA_CROSSINGS,
@@ -89,7 +90,7 @@ describe('motor da Peleja', () => {
 
   it('gasta o mana, recarrega e dobra no fim', () => {
     const s = new PelejaSim([1, 1]);
-    drop(s, 0, 'condutor', 900, 2000, 3);
+    drop(s, 0, 'coveiro', 900, 2000, 3);
     expect(s.spare(0)).toBe(-1000);
     run(s, 10);
     expect(s.breath[0]).toBeLessThan(300);
@@ -100,7 +101,7 @@ describe('motor da Peleja', () => {
 
   it('círculo de runas dominado por um lado só acelera o mana dele', () => {
     const s = new PelejaSim([1, 1]);
-    s.add({ t: 1, side: 0, card: 'forcudo', level: 1, x: 900, y: 1600 });
+    s.add({ t: 1, side: 0, card: 'guindaste', level: 1, x: 900, y: 1600 });
     run(s, 110);
     expect(s.yard.side).toBe(0);
     expect(s.regen(0)).toBeGreaterThan(s.regen(1));
@@ -108,42 +109,42 @@ describe('motor da Peleja', () => {
 
   it('só solta no próprio lado, até a torre rival cair', () => {
     const s = new PelejaSim([1, 1]);
-    expect(s.canDrop(0, 'faiscas', 300, 1700)).toBe(true);
-    expect(s.canDrop(0, 'faiscas', 300, 1000)).toBe(false);
-    expect(s.canDrop(0, 'mascara', 300, 700)).toBe(true);
-    expect(s.canDrop(0, 'mascara', 560, 1400)).toBe(false);
-    expect(s.canDrop(0, 'confete', 560, 1400)).toBe(true);
-    expect(s.canDrop(1, 'faiscas', 300, 1000)).toBe(true);
-    expect(s.canDrop(0, 'farol', 350, 2230)).toBe(false);
-    expect(s.canDrop(0, 'faiscas', NaN, 1700)).toBe(false);
+    expect(s.canDrop(0, 'recrutas', 300, 1700)).toBe(true);
+    expect(s.canDrop(0, 'recrutas', 300, 1000)).toBe(false);
+    expect(s.canDrop(0, 'ninguem', 300, 700)).toBe(true);
+    expect(s.canDrop(0, 'ninguem', 560, 1400)).toBe(false);
+    expect(s.canDrop(0, 'fumaca', 560, 1400)).toBe(true);
+    expect(s.canDrop(1, 'recrutas', 300, 1000)).toBe(true);
+    expect(s.canDrop(0, 'holofote', 350, 2230)).toBe(false);
+    expect(s.canDrop(0, 'recrutas', NaN, 1700)).toBe(false);
     s.tower(1, 1)!.hp = 0;
     s.step();
     expect(s.crowns()).toEqual([1, 0]);
-    expect(s.canDrop(0, 'faiscas', 300, 1000)).toBe(true);
-    expect(s.canDrop(0, 'faiscas', 1500, 1000)).toBe(false);
+    expect(s.canDrop(0, 'recrutas', 300, 1000)).toBe(true);
+    expect(s.canDrop(0, 'recrutas', 1500, 1000)).toBe(false);
   });
 
   it('poderes: Condutor levanta, Jade deixa Louva, Pausa prende, Monção deixa lento', () => {
     const s = new PelejaSim([1, 1]);
-    drop(s, 0, 'condutor', 900, 2000);
-    drop(s, 0, 'jade', 300, 2000);
+    drop(s, 0, 'coveiro', 900, 2000);
+    drop(s, 0, 'jurema', 300, 2000);
     s.breath[0] = 10_000;
     run(s, 30);
-    of(s, 'condutor')[0].hp = 0;
-    of(s, 'jade')[0].hp = 0;
+    of(s, 'coveiro')[0].hp = 0;
+    of(s, 'jurema')[0].hp = 0;
     s.step();
-    expect(of(s, 'condutor')[0].hp).toBeGreaterThan(1000);
-    expect(of(s, 'louva')).toHaveLength(1);
-    of(s, 'condutor')[0].hp = 0;
+    expect(of(s, 'coveiro')[0].hp).toBeGreaterThan(1000);
+    expect(of(s, 'onca')).toHaveLength(1);
+    of(s, 'coveiro')[0].hp = 0;
     s.step();
-    expect(of(s, 'condutor')).toHaveLength(0);
-    const pig = of(s, 'louva')[0];
-    drop(s, 1, 'pausa', pig.x, pig.y);
+    expect(of(s, 'coveiro')).toHaveLength(0);
+    const pig = of(s, 'onca')[0];
+    drop(s, 1, 'toque', pig.x, pig.y);
     run(s, 14);
     const at = pig.y;
     run(s, 30);
     expect(pig.y).toBe(at);
-    drop(s, 1, 'moncao', pig.x, 1100);
+    drop(s, 1, 'garua', pig.x, 1100);
     run(s, 80);
     expect(pig.slow).toBeGreaterThan(0);
   });
@@ -172,29 +173,29 @@ describe('motor da Peleja', () => {
 
   it('escudo apanha antes, corrente salta, puxão junta, queda explode', () => {
     const s = new PelejaSim([1, 1]);
-    drop(s, 0, 'garoa', 900, 2000);
-    drop(s, 0, 'brotos', 900, 2300);
+    drop(s, 0, 'represa', 900, 2000);
+    drop(s, 0, 'mudas', 900, 2300);
     run(s, 2);
-    const g = of(s, 'garoa')[0];
+    const g = of(s, 'represa')[0];
     expect(g.guard).toBeGreaterThan(0);
-    drop(s, 1, 'confete', 900, 2000);
+    drop(s, 1, 'fumaca', 900, 2000);
     run(s, 16);
     expect(g.hp).toBe(g.max);
     expect(g.guard).toBeLessThan(g.shell);
 
     const c = new PelejaSim([1, 1]);
-    drop(c, 1, 'brotos', 500, 1000);
-    drop(c, 1, 'tunel', 500, 1900);
-    drop(c, 0, 'faiscas', 700, 1900);
+    drop(c, 1, 'mudas', 500, 1000);
+    drop(c, 1, 'vortice', 500, 1900);
+    drop(c, 0, 'recrutas', 700, 1900);
     run(c, 2);
-    const before = of(c, 'faiscas').map((u) => u.x);
+    const before = of(c, 'recrutas').map((u) => u.x);
     run(c, 14);
-    const after = of(c, 'faiscas').map((u) => u.x);
+    const after = of(c, 'recrutas').map((u) => u.x);
     after.forEach((x, i) => expect(Math.abs(x - 500)).toBeLessThan(before[i] - 500)); // prettier-ignore
 
     const t = new PelejaSim([1, 1]);
-    drop(t, 0, 'trovao', 900, 1900);
-    drop(t, 1, 'faiscas', 900, 1200);
+    drop(t, 0, 'pararraio', 900, 1900);
+    drop(t, 1, 'recrutas', 900, 1200);
     let jumps = 0;
     for (let i = 0; i < 200; i++) {
       t.step();
@@ -204,11 +205,11 @@ describe('motor da Peleja', () => {
     expect(jumps).toBeGreaterThan(0);
 
     const b = new PelejaSim([1, 1]);
-    drop(b, 0, 'palhacos', 900, 1900);
-    drop(b, 1, 'mascara', 900, 1900);
+    drop(b, 0, 'capangas', 900, 1900);
+    drop(b, 1, 'ninguem', 900, 1900);
     run(b, 3);
-    const foe = of(b, 'mascara')[0];
-    for (const u of of(b, 'palhacos')) {
+    const foe = of(b, 'ninguem')[0];
+    for (const u of of(b, 'capangas')) {
       u.x = foe.x;
       u.y = foe.y;
       u.hp = 0;
@@ -237,5 +238,24 @@ describe('motor da Peleja', () => {
         s.step();
       expect([card, alive(0)]).toEqual([card, true]);
     }
+  });
+
+  it('duplas: quatro manas separadas, torres mais fortes e o mesmo resultado sempre', () => {
+    const run = () => {
+      const sim = new PelejaSim([3, 3], true);
+      const card = PELEJA_STARTERS[0];
+      const cost = PELEJA_CARDS[card].cost * 1000;
+      sim.add({ t: 5, side: 0, seat: 2, card, level: 3, x: 400, y: 1800 });
+      expect(sim.spare(2)).toBe(sim.breath[2] - cost);
+      expect(sim.spare(0)).toBe(sim.breath[0]);
+      for (let i = 0; i < 5; i++) sim.step();
+      expect(sim.breath[0] - sim.breath[2]).toBe(cost);
+      expect(sim.units.find((u) => !u.tower)!.side).toBe(0);
+      for (let i = 0; i < 900; i++) sim.step();
+      return sim.hash();
+    };
+    expect(run()).toBe(run());
+    const hp = (duo: boolean) => new PelejaSim([3, 3], duo).tower(0, 1)!.max;
+    expect(hp(true)).toBeGreaterThan(hp(false) * 1.5);
   });
 });

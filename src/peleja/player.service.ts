@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   PelejaEvents,
+  pelejaLevel,
   type PelejaFriend,
   type PelejaHistoryRow,
   type PelejaLoot,
@@ -31,13 +32,16 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 const nameOf = (r: { profile: { nickname: string | null } }) =>
   r.profile.nickname ?? 'Sem nome';
 type Loaded = eco.Purse & { userId: string };
+type Paid = eco.Prize & { xpTotal: number };
 
 export interface Finished {
   id: string;
   mode: PelejaMode;
-  /** [lado 0, lado 1]; null = máquina. */
-  users: [string | null, string | null];
-  names: [string, string];
+  /** Por lugar (par = lado 0); null = máquina. O lugar 0 é sempre de gente. */
+  users: (string | null)[];
+  names: string[];
+  /** Lugares que largaram a partida e não recebem. */
+  unpaid: boolean[];
   verdict: PelejaVerdict;
 }
 
@@ -142,6 +146,7 @@ export class PelejaPlayerService {
       coins: p.coins,
       trophies: p.trophies,
       best: p.best,
+      xp: p.xp,
       wins: p.wins,
       losses: p.losses,
       draws: p.draws,
@@ -157,11 +162,11 @@ export class PelejaPlayerService {
     };
   }
 
-  /** Grava o resultado uma única vez (o id da partida é a chave) e paga os dois. */
-  finish(f: Finished): Promise<Map<string, eco.Prize>> {
+  /** Grava o resultado uma única vez (o id da partida é a chave) e paga todo mundo. */
+  finish(f: Finished): Promise<Map<string, Paid>> {
     const ids = f.users.filter((u): u is string => u !== null);
     return this.mutate(ids, async (all, tx) => {
-      const prizes = new Map<string, eco.Prize>();
+      const prizes = new Map<string, Paid>();
       const farmed =
         f.mode === 'ranked' &&
         (await tx.pelejaMatch.count({
@@ -173,13 +178,28 @@ export class PelejaPlayerService {
           },
         })) >= PAIR_LIMIT;
       const before = f.users.map((u) => (u && all.get(u)?.trophies) || 0);
-      f.users.forEach((u, side) => {
+      const average = (side: number) => {
+        const team = before.filter((_, seat) => seat % 2 === side);
+        return Math.round(team.reduce((n, t) => n + t, 0) / team.length);
+      };
+      const rivals = [average(1), average(0)];
+      f.users.forEach((u, seat) => {
         const p = u && all.get(u);
         if (!p) return;
+        const side = seat % 2;
         const { winner } = f.verdict;
         const result =
           winner === -1 ? 'draw' : winner === side ? 'win' : 'loss';
-        prizes.set(u, eco.reward(p, f.mode, result, before[1 - side], farmed));
+        prizes.set(u, {
+          ...eco.reward(p, {
+            mode: f.mode,
+            result,
+            rival: rivals[side],
+            farmed,
+            unpaid: f.unpaid[seat],
+          }),
+          xpTotal: p.xp,
+        });
       });
       const [c0, c1] = f.verdict.crowns;
       // A máquina nunca é o lado A.
@@ -191,12 +211,18 @@ export class PelejaPlayerService {
           ],
           aId: f.users[0]!,
           bId: f.users[1],
+          duo: f.users.length > 2,
+          cId: f.users[2] ?? null,
+          dId: f.users[3] ?? null,
+          names: f.names.map((n) => n.slice(0, 40)),
           rivalName: f.names[1].slice(0, 40),
           winner: f.verdict.winner,
           crownsA: c0,
           crownsB: c1,
           trophiesA: prizes.get(f.users[0]!)?.trophies ?? 0,
           trophiesB: (f.users[1] && prizes.get(f.users[1])?.trophies) || 0,
+          trophiesC: (f.users[2] && prizes.get(f.users[2])?.trophies) || 0,
+          trophiesD: (f.users[3] && prizes.get(f.users[3])?.trophies) || 0,
           ticks: f.verdict.tick,
         },
       });
@@ -206,22 +232,39 @@ export class PelejaPlayerService {
 
   async history(userId: string): Promise<PelejaHistoryRow[]> {
     const rows = await this.prisma.pelejaMatch.findMany({
-      where: { OR: [{ aId: userId }, { bId: userId }] },
+      where: {
+        OR: [
+          { aId: userId },
+          { bId: userId },
+          { cId: userId },
+          { dId: userId },
+        ],
+      },
       include: { a: { include: WHO }, b: { include: WHO } },
       orderBy: { createdAt: 'desc' },
       take: 30,
     });
     return rows.map((r) => {
-      const side = r.aId === userId ? 0 : 1;
+      const seat = [r.aId, r.bId, r.cId, r.dId].indexOf(userId);
+      const side = seat % 2;
       const rival = side === 0 ? r.b : r.a;
+      // Nas duplas valem os nomes do dia da partida.
+      const team = (s: number) => r.names.filter((_, i) => i % 2 === s);
+      const { trophiesA: ta, trophiesB: tb } = r;
       return {
         id: r.id,
         at: r.createdAt.getTime(),
         mode: r.mode.toLowerCase() as PelejaMode,
-        rival: rival ? nameOf(rival) : (r.rivalName ?? 'Máquina'),
+        duo: r.duo,
+        rival: r.duo
+          ? team(1 - side).join(' e ')
+          : rival
+            ? nameOf(rival)
+            : (r.rivalName ?? 'Máquina'),
+        mate: r.duo ? (r.names[(seat + 2) % 4] ?? null) : null,
         crowns: side === 0 ? [r.crownsA, r.crownsB] : [r.crownsB, r.crownsA],
         result: r.winner === -1 ? 'draw' : r.winner === side ? 'win' : 'loss',
-        trophies: side === 0 ? r.trophiesA : r.trophiesB,
+        trophies: [ta, tb, r.trophiesC, r.trophiesD][seat],
       };
     });
   }
@@ -241,6 +284,7 @@ export class PelejaPlayerService {
       userId: p.userId,
       name: nameOf(p),
       trophies: p.trophies,
+      level: pelejaLevel(p.xp).level,
       value: season ? p.seasonPoints : p.trophies,
     });
     const where: Prisma.PelejaPlayerWhereInput = season
@@ -303,6 +347,7 @@ export class PelejaPlayerService {
           name: nameOf(p),
           tag: p.tag,
           trophies: p.trophies,
+          level: pelejaLevel(p.xp).level,
           online: r.accepted && this.hub.isOnline(p.userId),
           busy: r.accepted && busy(p.userId),
           status: r.accepted ? 'FRIEND' : sent ? 'SENT' : 'RECEIVED',
@@ -367,6 +412,7 @@ function load(row: PelejaPlayer): Loaded {
     coins: row.coins,
     trophies: row.trophies,
     best: row.best,
+    xp: row.xp,
     wins: row.wins,
     losses: row.losses,
     draws: row.draws,

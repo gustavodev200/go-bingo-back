@@ -24,8 +24,9 @@ export function botThink(
   side: PelejaSide,
   hand: readonly PelejaCardId[],
   random: RandomInt,
+  seat: number = side,
 ): BotMove | null {
-  const breath = sim.spare(side) / 1000;
+  const breath = sim.spare(seat) / 1000;
   const flip = (y: number) => (side === 0 ? y : PELEJA_FIELD.h - y);
   const can = hand.filter((c) => PELEJA_CARDS[c].cost <= breath);
   if (!can.length) return null;

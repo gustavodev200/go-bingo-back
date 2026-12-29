@@ -263,6 +263,7 @@ model PelejaPlayer {
   coins        Int                @default(0)
   trophies     Int                @default(0)
   best         Int                @default(0)
+  xp           Int                @default(0)
   wins         Int                @default(0)
   losses       Int                @default(0)
   draws        Int                @default(0)
@@ -279,6 +280,8 @@ model PelejaPlayer {
   friendsGot   PelejaFriendship[] @relation("pelejaGot")
   matchesA     PelejaMatch[]      @relation("pelejaA")
   matchesB     PelejaMatch[]      @relation("pelejaB")
+  matchesC     PelejaMatch[]      @relation("pelejaC")
+  matchesD     PelejaMatch[]      @relation("pelejaD")
 
   @@index([trophies(sort: Desc)])
   @@index([seasonKey, seasonPoints(sort: Desc)])
@@ -297,6 +300,7 @@ model PelejaFriendship {
 }
 
 /// Partida encerrada. bId nulo = contra a máquina. winner: 0 = A, 1 = B, -1 = empate.
+/// Duplas: A e C contra B e D; names guarda os quatro nomes na ordem A, B, C, D.
 model PelejaMatch {
   id        String        @id @db.Uuid
   mode      PelejaMode
@@ -308,11 +312,21 @@ model PelejaMatch {
   crownsB   Int
   trophiesA Int           @default(0)
   trophiesB Int           @default(0)
+  duo       Boolean       @default(false)
+  cId       String?       @db.Uuid
+  dId       String?       @db.Uuid
+  trophiesC Int           @default(0)
+  trophiesD Int           @default(0)
+  names     String[]      @default([])
   ticks     Int
   createdAt DateTime      @default(now())
   a         PelejaPlayer  @relation("pelejaA", fields: [aId], references: [userId], onDelete: Cascade)
   b         PelejaPlayer? @relation("pelejaB", fields: [bId], references: [userId], onDelete: SetNull)
+  c         PelejaPlayer? @relation("pelejaC", fields: [cId], references: [userId], onDelete: SetNull)
+  d         PelejaPlayer? @relation("pelejaD", fields: [dId], references: [userId], onDelete: SetNull)
 
   @@index([aId, createdAt])
   @@index([bId, createdAt])
+  @@index([cId, createdAt])
+  @@index([dId, createdAt])
 }
