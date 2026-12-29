@@ -92,7 +92,7 @@ describe('Peleja', () => {
     const lb = await b.wait<PelejaLive>('peleja:match');
     expect([la.id, la.mode]).toEqual([lb.id, 'ranked']);
     expect([la.side, lb.side].sort()).toEqual([0, 1]);
-    const card = la.hand.cards.find((c) => c !== 'carrasco')!;
+    const card = la.hand.cards.find((c) => c !== 'forcudo')!;
     const y = la.side === 0 ? 1800 : 1000;
     expect(await a.raw('play', { card, x: 400, y })).toMatchObject({
       ok: false,
@@ -101,7 +101,7 @@ describe('Peleja', () => {
     expect(await a.raw('play', { card, x: 9999, y })).toMatchObject({
       error: { code: 'INVALID_MOVE' },
     });
-    const absent = 'arquimago';
+    const absent = 'mascara';
     expect(await a.raw('play', { card: absent, x: 400, y })).toMatchObject({
       error: { message: 'Essa carta não está na sua mão' },
     });
@@ -222,7 +222,7 @@ describe('Peleja', () => {
     const { me } = await a.call('hello', {});
     expect(Object.keys(me.state.cards).length).toBeGreaterThanOrEqual(10);
     expect(
-      await a.raw('deck_save', { index: 0, cards: ['lanceiros'] }),
+      await a.raw('deck_save', { index: 0, cards: ['faiscas'] }),
     ).toMatchObject({ error: { code: 'INVALID_PAYLOAD' } });
     const twice = await Promise.all([
       a.raw('buy', { slot: 0 }),

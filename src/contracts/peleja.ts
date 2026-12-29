@@ -27,14 +27,14 @@ export const PelejaEvents = {
 // ----- Patentes --------------------------------------------------------------
 
 export const PELEJA_RANKS = [
-  { name: 'Escudeiro', from: 0 },
-  { name: 'Sentinela', from: 150 },
-  { name: 'Cavaleiro', from: 350 },
-  { name: 'Capitão', from: 600 },
-  { name: 'Barão', from: 900 },
-  { name: 'Duque', from: 1300 },
-  { name: 'Príncipe', from: 1800 },
-  { name: 'Lenda das Cinzas', from: 2400 },
+  { name: 'Novato', from: 0 },
+  { name: 'Aprendiz', from: 150 },
+  { name: 'Duelista', from: 350 },
+  { name: 'Veterano', from: 600 },
+  { name: 'Elite', from: 900 },
+  { name: 'Mestre', from: 1300 },
+  { name: 'Campeão', from: 1800 },
+  { name: 'Lenda dos Mundos', from: 2400 },
 ] as const;
 export interface PelejaRankInfo {
   tier: number;
@@ -72,12 +72,12 @@ export function pelejaTrophies(
 // ----- Baús, prêmios e feira -------------------------------------------
 
 export const PELEJA_PACKS = {
-  feira: { name: 'Baú de Guerra', draws: 3, coins: [20, 45] },
-  diario: { name: 'Baú do Dia', draws: 4, coins: [40, 80] },
-  patente: { name: 'Baú Real', draws: 6, coins: [100, 180] },
+  feira: { name: 'Cápsula de Batalha', draws: 3, coins: [20, 45] },
+  diario: { name: 'Cápsula do Dia', draws: 4, coins: [40, 80] },
+  patente: { name: 'Cápsula Suprema', draws: 6, coins: [100, 180] },
 } as const;
 export type PelejaPack = keyof typeof PELEJA_PACKS;
-/** Chance de cada raridade por sorteio (em mil). Relíquia e Lenda saem a partir da patente indicada. */
+/** Chance de cada raridade por sorteio (em mil). Épica e Lendária saem a partir da patente indicada. */
 export const PELEJA_ODDS: Record<
   PelejaRarity,
   { weight: number; tier: number; copies: readonly [number, number] }
@@ -100,21 +100,27 @@ export const PELEJA_OFFER_PRICE: Record<PelejaRarity, number> = {
   coroa: 220,
 };
 
+/** A carta já pode aparecer para quem chegou a esta patente? */
+export const pelejaUnlocked = (card: PelejaCardId, tier: number): boolean => {
+  const def = PELEJA_CARDS[card];
+  return tier >= Math.max(PELEJA_ODDS[def.rarity].tier, def.unlock ?? 0);
+};
+
 export const PELEJA_DECK_SIZE = 8;
 export const PELEJA_DECKS = 3;
 export const PELEJA_STARTERS: readonly PelejaCardId[] = [
-  'lanceiros', 'cacadoras', 'ladroes', 'corvos', 'javali', 'carrasco', 'frasco', 'cavaleiro', 'balista',
+  'faiscas', 'ponteiros', 'goteiras', 'cuco', 'bolinho', 'forcudo', 'confete', 'garoa', 'torreta',
 ]; // prettier-ignore
 export const PELEJA_FIRST_DECK: readonly PelejaCardId[] = [
-  'lanceiros', 'cacadoras', 'ladroes', 'corvos', 'javali', 'frasco', 'cavaleiro', 'balista',
+  'faiscas', 'ponteiros', 'goteiras', 'cuco', 'bolinho', 'confete', 'garoa', 'torreta',
 ]; // prettier-ignore
 export const PELEJA_EMOTES = [
-  'À guerra!',
-  'Bruxaria!',
-  'Pela coroa!',
-  'Está cercado!',
+  'Bora!',
+  'Que golpe!',
+  'Segura essa!',
+  'Quase!',
   'Boa luta!',
-  'Com honra!',
+  'Mandou bem!',
 ] as const;
 export const pelejaDeckCost = (deck: readonly PelejaCardId[]) =>
   deck.reduce((sum, id) => sum + PELEJA_CARDS[id].cost, 0) /
@@ -138,7 +144,7 @@ export interface PelejaPlayerState {
   decks: PelejaCardId[][];
   deck: number;
   packs: Record<PelejaPack, number>;
-  /** Baús abertos desde a última carta inédita. */
+  /** Cápsulas abertas desde a última carta inédita. */
   dry: number;
   /** Contadores do dia (AAAA-MM-DD, horário de Brasília). */
   day: {

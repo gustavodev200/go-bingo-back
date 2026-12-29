@@ -2,6 +2,7 @@ import {
   PELEJA_CARDS,
   pelejaBody,
   pelejaScale,
+  type PelejaBlast,
   type PelejaBody,
   type PelejaBodyId,
   type PelejaCardId,
@@ -22,7 +23,7 @@ export const PELEJA_FIELD = {
   bankTop: 1250,
   bankBottom: 1550,
 } as const;
-/** Passagens do rio: ponte de pedra, círculo de runas no centro e ponte de tábuas. */
+/** Passagens do rio: uma ponte de cada lado e o portal no centro. */
 export const PELEJA_CROSSINGS = [
   [150, 450],
   [680, 1120],
@@ -72,6 +73,14 @@ export interface PelejaUnit {
   run: number;
   face: 1 | -1;
   risen: boolean;
+  /** Escudo que ainda resta e quanto tinha. */
+  guard: number;
+  shell: number;
+  /** Golpes seguidos no mesmo alvo. */
+  combo: number;
+  comboOn: number;
+  /** Quando pode surgir ao lado do alvo de novo. */
+  leap: number;
   dies: number;
   /** 0 = não é torre; 1 esquerda, 2 direita, 3 castelo (no referencial do campo). */
   tower: 0 | 1 | 2 | 3;
@@ -90,7 +99,8 @@ export interface PelejaShot {
   y: number;
 }
 export interface PelejaZone {
-  kind: 'embers' | 'party' | 'estrelas';
+  kind: 'embers' | 'party' | 'rain';
+  card?: PelejaCardId;
   side: PelejaSide;
   x: number;
   y: number;
@@ -119,6 +129,23 @@ export type PelejaFx =
       body: PelejaBodyId;
       side: PelejaSide;
     }
+  | {
+      k: 'chain' | 'blink';
+      x: number;
+      y: number;
+      tx: number;
+      ty: number;
+      body: PelejaBodyId;
+      side: PelejaSide;
+    }
+  | {
+      k: 'blast' | 'guard';
+      x: number;
+      y: number;
+      r: number;
+      body: PelejaBodyId;
+      side: PelejaSide;
+    }
   | { k: 'spell'; x: number; y: number; card: PelejaCardId; side: PelejaSide }
   | { k: 'tower'; x: number; y: number; side: PelejaSide; tower: 1 | 2 | 3 }
   | { k: 'yard'; side: PelejaSide | -1 };
@@ -133,6 +160,8 @@ export interface PelejaVerdict {
 const EMBERS = { every: 10, r: 85, share: 22, trail: 45, hit: 60 };
 const SPELL_ON_TOWER = 40;
 const DEPLOY = 20;
+const CHAIN = { reach: 280, share: 60 };
+const LEAP = { near: 160, far: 560 };
 const other = (s: PelejaSide): PelejaSide => (s === 0 ? 1 : 0);
 
 export class PelejaSim {
@@ -223,6 +252,7 @@ export class PelejaSim {
       mix(u.x);
       mix(u.y);
       mix(u.hp);
+      mix(u.guard);
     }
     mix(this.breath[0]);
     mix(this.breath[1]);
@@ -291,7 +321,8 @@ export class PelejaSim {
       u.cool = u.ready + 6;
       if (def.body?.life) u.dies = u.ready + def.body.life;
     }
-    if (m.card === 'arquimago') this.blast(m.side, m.x, m.y, 230, 0, 140);
+    if (def.body?.entry)
+      this.burst(def.body.entry, m.card, m.side, m.level, m.x, m.y);
     this.fx.push({ k: 'drop', x: m.x, y: m.y, body: m.card, side: m.side });
   }
 
@@ -309,8 +340,9 @@ export class PelejaSim {
       x: clamp(x, 30, PELEJA_FIELD.w - 30), y: clamp(y, 30, PELEJA_FIELD.h - 30),
       hp, max: hp, dmg: pelejaScale(def.dmg, level),
       ready: this.tick, cool: this.tick, target: 0, slow: 0, root: 0, haste: 0, swing: -99, hurt: -99,
-      run: 0, face: side === 0 ? 1 : -1, risen: false, dies: 0, tower: 0, dead: false,
+      run: 0, face: side === 0 ? 1 : -1, risen: false, guard: 0, shell: 0, combo: 0, comboOn: 0, leap: 0, dies: 0, tower: 0, dead: false,
     }; // prettier-ignore
+    if (def.guard) u.guard = u.shell = Math.round((hp * def.guard) / 100);
     this.units.push(u);
     this.byId.set(u.id, u);
     return u;
@@ -358,12 +390,33 @@ export class PelejaSim {
       const dmg = pelejaScale(s.dmg ?? 0, c.level);
       if (s.party || s.pulses)
         this.zones.push({
-          kind: s.party ? 'party' : 'estrelas', side: c.side, x: c.x, y: c.y, r: s.radius, dmg,
+          kind: s.party ? 'party' : 'rain', card: c.card, side: c.side, x: c.x, y: c.y, r: s.radius, dmg,
           heal: pelejaScale(s.heal ?? 0, c.level), every: s.party ? 10 : 9, next: this.tick,
           until: this.tick + (s.party ?? s.pulses! * 9 - 1),
         }); // prettier-ignore
       else
-        this.blast(c.side, c.x, c.y, s.radius, dmg, s.knock ?? 0, s.root ?? 0);
+        this.blast(
+          c.side,
+          c.x,
+          c.y,
+          s.radius,
+          dmg,
+          s.knock ?? 0,
+          s.root ?? 0,
+          s.slow ?? 0,
+        );
+      if (s.guard) {
+        const shell = pelejaScale(s.guard, c.level);
+        for (const u of this.units) {
+          const def = pelejaBody(u.body);
+          if (u.side !== c.side || u.dead || u.tower || def.speed === 0)
+            continue;
+          if (dist(u.x - c.x, u.y - c.y) - def.radius > s.radius) continue;
+          // Não acumula: vale o maior dos dois escudos.
+          u.guard = Math.max(u.guard, shell);
+          u.shell = Math.max(u.shell, u.guard);
+        }
+      }
     }
   }
 
@@ -376,6 +429,7 @@ export class PelejaSim {
     dmg: number,
     knock = 0,
     root = 0,
+    slow = 0,
   ): void {
     for (const u of this.units) {
       if (u.side === side || u.dead) continue;
@@ -386,8 +440,22 @@ export class PelejaSim {
         this.hurt(u, u.tower ? Math.round((dmg * SPELL_ON_TOWER) / 100) : dmg);
       if (u.tower || def.speed === 0) continue;
       if (root) u.root = Math.max(u.root, this.tick + root);
-      if (knock) this.push(u, u.x - x, u.y - y, knock);
+      if (slow) u.slow = Math.max(u.slow, this.tick + slow);
+      // Puxão nunca passa do centro.
+      if (knock) this.push(u, u.x - x, u.y - y, Math.max(knock, -d));
     }
+  }
+  /** Pancada de quem chega ou de quem cai. */
+  private burst(
+    b: PelejaBlast,
+    body: PelejaBodyId,
+    side: PelejaSide,
+    level: number,
+    x: number,
+    y: number,
+  ): void {
+    this.blast(side, x, y, b.r, pelejaScale(b.dmg ?? 0, level), b.knock ?? 0);
+    this.fx.push({ k: 'blast', x, y, r: b.r, body, side });
   }
 
   private landShots(): void {
@@ -431,6 +499,7 @@ export class PelejaSim {
       this.hurt(u, dmg);
       if (u.tower || pelejaBody(u.body).speed === 0) return;
       if (def.slow) u.slow = Math.max(u.slow, this.tick + def.slow);
+      if (def.stun) u.root = Math.max(u.root, this.tick + def.stun);
       if (def.knock) this.push(u, u.x - fromX, u.y - fromY, def.knock);
     };
     if (def.splash) {
@@ -443,6 +512,36 @@ export class PelejaSim {
         )
           strike(u);
     } else if (target) strike(target);
+    if (def.chain) {
+      const done = new Set<number>(target ? [target.id] : []);
+      let [px, py] = [x, y];
+      for (let i = 0; i < def.chain; i++) {
+        let next: PelejaUnit | undefined;
+        let best: number = CHAIN.reach;
+        for (const u of this.units) {
+          if (u.side === side || u.dead || done.has(u.id) || !canHit(def, u))
+            continue;
+          const d = dist(u.x - px, u.y - py) - pelejaBody(u.body).radius;
+          if (d < best) {
+            best = d;
+            next = u;
+          }
+        }
+        if (!next) break;
+        done.add(next.id);
+        this.hurt(next, Math.round((dmg * CHAIN.share) / 100));
+        this.fx.push({
+          k: 'chain',
+          x: px,
+          y: py,
+          tx: next.x,
+          ty: next.y,
+          body,
+          side,
+        });
+        [px, py] = [next.x, next.y];
+      }
+    }
     if (def.embers === 'hit') this.embers(side, x, y, dmg, EMBERS.hit);
     this.fx.push({ k: 'hit', x, y, body, side });
   }
@@ -472,7 +571,7 @@ export class PelejaSim {
     for (const z of this.zones) {
       if (z.next > this.tick) continue;
       z.next += z.every;
-      if (z.kind === 'estrelas') {
+      if (z.kind === 'rain') {
         this.blast(z.side, z.x, z.y, z.r, z.dmg);
         continue;
       }
@@ -496,8 +595,22 @@ export class PelejaSim {
 
   private hurt(u: PelejaUnit, dmg: number): void {
     if (dmg <= 0) return;
-    u.hp -= dmg;
     u.hurt = this.tick;
+    if (u.guard > 0) {
+      const held = Math.min(u.guard, dmg);
+      u.guard -= held;
+      dmg -= held;
+      if (u.guard <= 0)
+        this.fx.push({
+          k: 'guard',
+          x: u.x,
+          y: u.y,
+          r: pelejaBody(u.body).radius,
+          body: u.body,
+          side: u.side,
+        });
+    }
+    u.hp -= dmg;
   }
 
   // ----- Cabeça de cada um --------------------------------------------------
@@ -516,7 +629,7 @@ export class PelejaSim {
           def.spawns.body,
           u.side,
           u.level,
-          u.x + (i ? 45 : -45),
+          u.x + (def.spawns.count < 2 ? 0 : i ? 45 : -45),
           u.y + (u.side === 0 ? -80 : 80),
         );
         born.ready = this.tick + 8;
@@ -532,6 +645,20 @@ export class PelejaSim {
         )
           this.hurt(e, dmg);
     }
+    if (def.mend && (this.tick + u.id) % 10 === 0) {
+      const heal = pelejaScale(def.mend, u.level);
+      for (const a of this.units)
+        if (
+          a !== u &&
+          a.side === u.side &&
+          !a.dead &&
+          !a.tower &&
+          pelejaBody(a.body).speed > 0 &&
+          a.hp > 0 &&
+          dist(a.x - u.x, a.y - u.y) - pelejaBody(a.body).radius <= def.splash!
+        )
+          a.hp = Math.min(a.max, a.hp + heal);
+    }
     if (u.root > this.tick || (def.dmg === 0 && def.speed === 0)) return;
 
     let t = this.byId.get(u.target);
@@ -540,10 +667,36 @@ export class PelejaSim {
       u.target = t?.id ?? 0;
     }
     if (!t) return;
+    if (def.blink && u.leap <= this.tick) this.leap(u, def, t);
     if (this.reaches(u, def, t)) this.strike(u, def, t);
     else if (def.speed > 0) this.walk(u, def, t);
   }
 
+  /** Some e aparece colado no alvo, do lado de onde veio. */
+  private leap(u: PelejaUnit, def: PelejaBody, t: PelejaUnit): void {
+    const dx = u.x - t.x;
+    const dy = u.y - t.y;
+    const d = dist(dx, dy);
+    if (d < LEAP.near + def.range || d > LEAP.far) return;
+    const gap = def.radius + pelejaBody(t.body).radius + 12;
+    const x = t.x + (dx / d) * gap;
+    const y = t.y + (dy / d) * gap;
+    if (this.inWater(x, y)) return;
+    this.fx.push({
+      k: 'blink',
+      x: u.x,
+      y: u.y,
+      tx: x,
+      ty: y,
+      body: u.body,
+      side: u.side,
+    });
+    u.x = x;
+    u.y = y;
+    u.leap = this.tick + def.blink!;
+    u.cool = Math.max(u.cool, this.tick + 4);
+    this.contain(u, def);
+  }
   private reaches(u: PelejaUnit, def: PelejaBody, t: PelejaUnit): boolean {
     return (
       dist(t.x - u.x, t.y - u.y) - def.radius - pelejaBody(t.body).radius <=
@@ -595,7 +748,12 @@ export class PelejaSim {
     if (u.slow > this.tick) wait = wait * 1.5;
     u.cool = this.tick + Math.round(wait);
     u.swing = this.tick;
-    const dmg = def.charge && u.run >= 260 ? u.dmg * 2 : u.dmg;
+    let dmg = def.charge && u.run >= 260 ? u.dmg * 2 : u.dmg;
+    if (def.combo) {
+      u.combo = u.comboOn === t.id ? Math.min(4, u.combo + 1) : 0;
+      u.comboOn = t.id;
+      dmg = Math.round((dmg * (100 + def.combo * u.combo)) / 100);
+    }
     u.run = 0;
     if (def.shot) {
       const d = dist(t.x - u.x, t.y - u.y);
@@ -613,7 +771,7 @@ export class PelejaSim {
       });
       return;
     }
-    const before = t.hp;
+    const before = t.hp + t.guard;
     if (def.around)
       this.impact(u.body, u.side, u.level, dmg, u.x, u.y, t, u.x, u.y);
     else this.impact(u.body, u.side, u.level, dmg, t.x, t.y, t, u.x, u.y);
@@ -795,6 +953,7 @@ export class PelejaSim {
         });
       else
         this.fx.push({ k: 'die', x: u.x, y: u.y, body: u.body, side: u.side });
+      if (def.burst) this.burst(def.burst, u.body, u.side, u.level, u.x, u.y);
       if (def.leaves)
         this.spawn(def.leaves, u.side, u.level, u.x, u.y).ready = this.tick + 6;
     }

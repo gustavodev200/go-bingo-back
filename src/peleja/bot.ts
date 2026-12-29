@@ -37,7 +37,7 @@ export function botThink(
   const near = foes.filter((u) => flip(u.y) > 1300);
 
   const crowd = densest(foes);
-  if (crowd && crowd.n >= 3) {
+  if (crowd && crowd.n >= 2) {
     const spell = can.find((c) => PELEJA_CARDS[c].spell?.dmg);
     if (spell && random(0, 100) < 60)
       return { card: spell, x: crowd.x, y: crowd.y };
@@ -55,6 +55,7 @@ export function botThink(
         if (flying && b.hits !== 'all') score -= 90;
         if (party && b.splash) score += 40;
         if (b.speed === 0) score += 15;
+        if (b.mend && near.length) score -= 25;
         return { c, score };
       })
       .sort((a, b) => b.score - a.score)[0];
@@ -73,11 +74,18 @@ export function botThink(
     if (party && mine.length >= 3 && random(0, 100) < 50)
       return { card: party, x: mine[0].x, y: mine[0].y };
   }
-  if (breath < (sim.tick < 200 ? 7 : 8) && !(mine.length && breath >= 5))
+  // Mão cheia de carta cara: junta mana em vez de travar.
+  const want = Math.min(9, Math.max(...hand.map((c) => PELEJA_CARDS[c].cost)));
+  if (
+    breath < (sim.tick < 200 ? 7 : Math.max(8, want)) &&
+    !(mine.length && breath >= 5)
+  )
     return null;
   const troops = can.filter((c) => PELEJA_CARDS[c].kind !== 'spell');
   if (!troops.length) return null;
-  const card = troops[random(0, troops.length)];
+  const top = troops.filter((c) => PELEJA_CARDS[c].cost >= 6);
+  const from = top.length && random(0, 100) < 60 ? top : troops;
+  const card = from[random(0, from.length)];
   const lane = mine.length ? mine[0].x : [320, 900, 1480][random(0, 3)];
   const heavy = pelejaBody(card).hp > 1200;
   return at(card, lane, heavy ? 2300 : random(1650, 2050));

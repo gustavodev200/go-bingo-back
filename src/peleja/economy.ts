@@ -14,6 +14,7 @@ import {
   PELEJA_STARTERS,
   pelejaRank,
   pelejaTrophies,
+  pelejaUnlocked,
   pelejaUpgrade,
   type PelejaCardId,
   type PelejaLoot,
@@ -151,8 +152,13 @@ export function give(
   return { fresh: false, refund };
 }
 
-const of = (rarity: PelejaRarity) =>
-  PELEJA_CARD_IDS.filter((id) => PELEJA_CARDS[id].rarity === rarity);
+/** Cartas da raridade que a melhor patente do jogador já libera. */
+const of = (p: Purse, rarity: PelejaRarity) => {
+  const { tier } = pelejaRank(p.best);
+  return PELEJA_CARD_IDS.filter(
+    (id) => PELEJA_CARDS[id].rarity === rarity && pelejaUnlocked(id, tier),
+  );
+};
 /** Raridades já liberadas pela melhor patente alcançada. */
 const unlocked = (p: Purse) => {
   const { tier } = pelejaRank(p.best);
@@ -176,7 +182,7 @@ export function openPack(
   random: RandomInt,
 ): PelejaLoot {
   if (p.state.packs[pack] <= 0)
-    throw new DomainError('INVALID_STATE', 'Nenhum baú desse para abrir');
+    throw new DomainError('INVALID_STATE', 'Nenhuma cápsula dessa para abrir');
   p.state.packs[pack]--;
   const def = PELEJA_PACKS[pack];
   const open = unlocked(p);
@@ -187,7 +193,7 @@ export function openPack(
   };
   p.state.dry++;
   if (p.state.dry >= PELEJA_NEW_CARD_EVERY) {
-    const missing = open.map((r) => of(r).filter((c) => !p.state.cards[c]));
+    const missing = open.map((r) => of(p, r).filter((c) => !p.state.cards[c]));
     const any = open.filter((_, i) => missing[i].length > 0);
     if (any.length) {
       const pool = missing[open.indexOf(drawRarity(any, random))];
@@ -195,7 +201,7 @@ export function openPack(
     }
   }
   while (picked.size < def.draws) {
-    const pool = of(drawRarity(open, random)).filter((c) => !picked.has(c));
+    const pool = of(p, drawRarity(open, random)).filter((c) => !picked.has(c));
     if (pool.length) take(pool[random(0, pool.length)]);
   }
   const loot: PelejaLoot = {
@@ -215,7 +221,7 @@ export function openPack(
 
 export function claimDaily(p: Purse): void {
   if (p.state.day.daily)
-    throw new DomainError('INVALID_STATE', 'O baú de hoje já foi seu');
+    throw new DomainError('INVALID_STATE', 'A cápsula de hoje já foi sua');
   p.state.day.daily = true;
   p.state.packs.diario++;
 }
@@ -233,7 +239,7 @@ export function offers(userId: string, p: Purse): PelejaOffer[] {
   const plan: PelejaRarity[] = ['ferro', 'ferro', 'prata', open.at(-1)!];
   const used = new Set<PelejaCardId>();
   return plan.map((rarity, slot) => {
-    const pool = of(rarity).filter((c) => !used.has(c));
+    const pool = of(p, rarity).filter((c) => !used.has(c));
     const card = pool[roll(pool.length)];
     used.add(card);
     const copies = { ferro: 10, prata: 5, ouro: 2, coroa: 1 }[rarity];
