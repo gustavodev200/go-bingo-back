@@ -95,6 +95,7 @@ as cobras da CPU aparecem sozinhas enquanto há pouca gente online (completam at
 
 - Basta **uma** CPU na mesa para a partida inteira ser "contra a CPU", mesmo com várias pessoas (assim ninguém
   usa a CPU para inflar o ranking de um amigo).
+  Exceção: Arena Brawl público, onde humanos em lados opostos disputam entre si (ver `docs/arena-brawl.md`).
 - `MatchTracker(humanos, início, cpuPlayers)` → `settleSafe({ ..., cpuPlayers })` → `ArenaService.settleCpuIn`.
   O resultado leva `bonuses: [{ code: 'CPU', amount }]` (sempre, mesmo zerado: é o que conta no teto do dia) e
   `vsCpu: true`.

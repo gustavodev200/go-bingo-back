@@ -312,6 +312,7 @@ describe('ProfilesService.stats', () => {
         { game: 'TACADA', played: 0, wins: 0 },
         { game: 'GAUDERIO', played: 0, wins: 0 },
         { game: 'BOTAO', played: 0, wins: 0 },
+        { game: 'ARENA_BRAWL', played: 0, wins: 0 },
       ],
       coinHistory: [
         { id: 't2', amount: -5, reason: 'CARD', createdAt: at.toISOString() },

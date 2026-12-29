@@ -163,6 +163,22 @@ const envSchema = z.object({
     .default(30_000),
   // Futebol de botão: rooms kept in memory at most (each runs a 30 Hz loop while playing).
   BOTAO_MAX_ROOMS: z.coerce.number().int().min(1).default(300),
+  // Arena Brawl: how long the CPU covers for a disconnected player.
+  ARENA_BRAWL_RECONNECT_GRACE_MS: z.coerce
+    .number()
+    .int()
+    .min(1_000)
+    .max(600_000)
+    .default(15_000),
+  // Arena Brawl: how long a public match waits for people before the CPU fills the seats.
+  ARENA_BRAWL_FILL_MS: z.coerce
+    .number()
+    .int()
+    .min(1_000)
+    .max(120_000)
+    .default(15_000),
+  // Arena Brawl: rooms kept in memory at most (each runs a 20 Hz loop while playing).
+  ARENA_BRAWL_MAX_ROOMS: z.coerce.number().int().min(1).default(200),
   // Infiltrado: how long a disconnected player's seat stays reserved.
   INF_RECONNECT_GRACE_MS: z.coerce
     .number()

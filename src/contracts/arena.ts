@@ -24,6 +24,7 @@ export const ARENA_GAMES = [
   'TACADA',
   'GAUDERIO',
   'BOTAO',
+  'ARENA_BRAWL',
 ] as const;
 export type ArenaGame = (typeof ARENA_GAMES)[number];
 
@@ -40,6 +41,7 @@ export const ARENA_GAME_LABELS: Record<ArenaGame, string> = {
   TACADA: 'Tacada',
   GAUDERIO: 'Truco Gaudério',
   BOTAO: 'Futebol de Botão',
+  ARENA_BRAWL: 'Arena Brawl',
 };
 
 export interface ArenaRules {
@@ -158,6 +160,15 @@ export const ARENA_RULES: Record<ArenaGame, ArenaRules> = {
     winBonus: 50,
     ratingWeight: 1,
     minRatedMs: 90_000,
+    finishBonus: 5,
+    countsStreak: true,
+  },
+  // Arena Brawl: só partida pública; curtas, então o mínimo para pontuar é menor.
+  ARENA_BRAWL: {
+    ante: 30,
+    winBonus: 50,
+    ratingWeight: 1,
+    minRatedMs: 30_000,
     finishBonus: 5,
     countsStreak: true,
   },
