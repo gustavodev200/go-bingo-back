@@ -277,6 +277,8 @@ describe('ProfilesService.stats', () => {
     prisma.matchResult.groupBy.mockResolvedValue([
       { game: 'UNO', won: true, _count: { _all: 2 } },
       { game: 'UNO', won: false, _count: { _all: 3 } },
+      // jogo removido do catálogo: conta no total, sem linha em perGame
+      { game: 'TIJOLADA', won: true, _count: { _all: 1 } },
     ]);
     const at = new Date('2026-10-07T12:00:00.000Z');
     prisma.coinTransaction.findMany.mockResolvedValue([
@@ -293,7 +295,7 @@ describe('ProfilesService.stats', () => {
 
     await expect(service.stats('u1')).resolves.toEqual({
       gamesPlayed: 2,
-      wins: 3,
+      wins: 4,
       points: 10,
       streak: 0,
       bestStreak: 0,
@@ -310,7 +312,6 @@ describe('ProfilesService.stats', () => {
         { game: 'TACADA', played: 0, wins: 0 },
         { game: 'GAUDERIO', played: 0, wins: 0 },
         { game: 'BOTAO', played: 0, wins: 0 },
-        { game: 'TIJOLADA', played: 0, wins: 0 },
       ],
       coinHistory: [
         { id: 't2', amount: -5, reason: 'CARD', createdAt: at.toISOString() },

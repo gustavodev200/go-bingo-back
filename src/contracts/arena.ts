@@ -24,7 +24,6 @@ export const ARENA_GAMES = [
   'TACADA',
   'GAUDERIO',
   'BOTAO',
-  'TIJOLADA',
 ] as const;
 export type ArenaGame = (typeof ARENA_GAMES)[number];
 
@@ -41,7 +40,6 @@ export const ARENA_GAME_LABELS: Record<ArenaGame, string> = {
   TACADA: 'Tacada',
   GAUDERIO: 'Truco Gaudério',
   BOTAO: 'Futebol de Botão',
-  TIJOLADA: 'Tijolada',
 };
 
 export interface ArenaRules {
@@ -156,15 +154,6 @@ export const ARENA_RULES: Record<ArenaGame, ArenaRules> = {
   },
   // Futebol de botão: times ao vivo; reflexo, passe e posicionamento decidem.
   BOTAO: {
-    ante: 30,
-    winBonus: 50,
-    ratingWeight: 1,
-    minRatedMs: 90_000,
-    finishBonus: 5,
-    countsStreak: true,
-  },
-  // Tijolada: tiro em primeira pessoa; mira, posição e dinheiro bem gasto decidem.
-  TIJOLADA: {
     ante: 30,
     winBonus: 50,
     ratingWeight: 1,
