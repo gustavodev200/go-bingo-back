@@ -8,6 +8,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ArenaModule } from './arena/arena.module';
+import { ArenaBrawlModule } from './arena-brawl/arena-brawl.module';
 import { BomberModule } from './bomber/bomber.module';
 import { BotaoModule } from './botao/botao.module';
 import { CoreModule } from './core/core.module';
@@ -41,6 +42,7 @@ import { VoiceModule } from './voice/voice.module';
     GameModule,
     RankingModule,
     ArenaModule,
+    ArenaBrawlModule,
     DiamondsModule,
     ScheduleModule.forRoot(),
     GuestsModule,
