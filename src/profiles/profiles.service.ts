@@ -133,9 +133,13 @@ export class ProfilesService {
           }
         : { game, played, wins };
     });
+    // Vitórias em jogos removidos do catálogo seguem no total, sem linha própria.
+    const removedWins = groups
+      .filter((g) => g.won && !perGame.some((p) => p.game === g.game))
+      .reduce((n, g) => n + g._count._all, 0);
     return {
       gamesPlayed: profile.gamesPlayed,
-      wins: perGame.reduce((n, g) => n + g.wins, 0),
+      wins: perGame.reduce((n, g) => n + g.wins, removedWins),
       points: profile.points,
       streak: profile.streak,
       bestStreak: profile.bestStreak,

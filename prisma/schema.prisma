@@ -61,6 +61,7 @@ enum ArenaGame {
   TACADA
   GAUDERIO
   BOTAO
+  /// Jogo removido em 2026-12-29. Fica só para ler partidas antigas em MatchResult.
   TIJOLADA
 }
 

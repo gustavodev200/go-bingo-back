@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { PrismaService } from '../core/prisma.service';
+import { ARENA_GAMES } from '../contracts';
 import { ArenaService } from './arena.service';
 
 const A = '00000000-0000-4000-8000-00000000000a';
@@ -375,7 +376,11 @@ describe('ArenaService.latest', () => {
       createdAt: at.toISOString(),
     });
     expect(prisma.matchResult.findFirst).toHaveBeenCalledWith({
-      where: { userId: A, createdAt: { gt: since } },
+      where: {
+        userId: A,
+        game: { in: [...ARENA_GAMES] },
+        createdAt: { gt: since },
+      },
       orderBy: { createdAt: 'desc' },
     });
     await expect(service.latest(A)).resolves.toBeNull();

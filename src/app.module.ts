@@ -28,7 +28,6 @@ import { ProfilesModule } from './profiles/profiles.module';
 import { RankingModule } from './ranking/ranking.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { SnakeModule } from './snake/snake.module';
-import { TijoladaModule } from './tijolada/tijolada.module';
 import { TrucoModule } from './truco/truco.module';
 import { UnoModule } from './uno/uno.module';
 import { VoiceModule } from './voice/voice.module';
@@ -50,7 +49,6 @@ import { VoiceModule } from './voice/voice.module';
     DominoModule,
     BomberModule,
     BotaoModule,
-    TijoladaModule,
     PelejaModule,
     SnakeModule,
     InfiltradoModule,

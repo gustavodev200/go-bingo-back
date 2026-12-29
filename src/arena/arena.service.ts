@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { chargeUpTo, credit, saoPauloDay } from '../coins/ledger';
 import {
+  ARENA_GAMES,
   CPU_DAILY_CAP,
   CPU_MIN_MS,
   CPU_PLAY_COINS,
@@ -139,7 +140,12 @@ export class ArenaService {
 
   async latest(userId: string, since?: Date): Promise<MatchResultDto | null> {
     const row = await this.prisma.matchResult.findFirst({
-      where: { userId, ...(since ? { createdAt: { gt: since } } : {}) },
+      // Só jogos do catálogo: o banco ainda guarda partidas de jogos removidos.
+      where: {
+        userId,
+        game: { in: [...ARENA_GAMES] },
+        ...(since ? { createdAt: { gt: since } } : {}),
+      },
       orderBy: { createdAt: 'desc' },
     });
     return row ? toDto(row) : null;
@@ -452,7 +458,7 @@ export function toDto(row: ResultRow): MatchResultDto {
     : [];
   return {
     matchId: row.matchId,
-    game: row.game,
+    game: row.game as ArenaGame,
     placement: row.placement,
     players: row.players,
     won: row.won,
