@@ -87,15 +87,17 @@ describe('TijoladaRoomsService', () => {
   let service: TijoladaRoomsService;
   let arena: { settleSafe: jest.Mock };
   let seq = 0;
+  let clock = NOW;
 
   beforeEach(() => {
     publisher = new FakePublisher();
     timer = new FakeTimer();
     seq = 0;
+    clock = NOW;
     const config: TijoladaConfig = {
       reconnectGraceMs: GRACE,
       maxRooms: 3,
-      now: () => NOW,
+      now: () => clock,
     };
     const random = (min: number, max: number) =>
       min + (seq++ % Math.max(1, max - min));
@@ -146,6 +148,21 @@ describe('TijoladaRoomsService', () => {
         { participants: unknown[]; cpuPlayers: number },
       ][]
     )[0][0];
+
+  it('mantém 30 ticks por segundo mesmo com o timer atrasando', () => {
+    const code = roomWith(2);
+    service.start('a');
+    const match = matchOf(code);
+    const from = match.frame().tick;
+    // Cada timer dispara 9 ms depois da hora; no meio, um engasgo de 100 ms.
+    for (let i = 0; clock < NOW + 3000; i++) {
+      const [next] = timer.pending;
+      clock += next.ms + (i === 20 ? 100 : 9);
+      timer.fire(next.ms);
+    }
+    expect(match.frame().tick - from).toBeGreaterThanOrEqual(89);
+    expect(match.frame().tick - from).toBeLessThanOrEqual(92);
+  });
 
   it('cria sala pública e equilibra os times', () => {
     const code = roomWith(3, false);

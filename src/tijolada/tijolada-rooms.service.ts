@@ -60,6 +60,9 @@ interface SeatState extends TijoPlayer {
   expiryTimer: unknown;
 }
 
+/** Engasgo maior que isto não é compensado: o jogo só continua dali. */
+const MAX_CATCH_UP = 6;
+
 interface Room {
   code: string;
   hostId: string;
@@ -80,6 +83,8 @@ interface Room {
   seq: number;
   version: number;
   tickTimer: unknown;
+  /** Hora em que o próximo tick devia rodar. */
+  tickDue: number;
   botCount: number;
 }
 
@@ -170,6 +175,7 @@ export class TijoladaRoomsService implements OnModuleDestroy {
       seq: 0,
       version: 0,
       tickTimer: undefined,
+      tickDue: 0,
       botCount: 0,
     };
     room.seats[0] = this.newSeat(player, socketId);
@@ -478,12 +484,24 @@ export class TijoladaRoomsService implements OnModuleDestroy {
     this.userRoom.clear();
   }
 
+  /**
+   * Timer encadeado sempre atrasa um pouco e o jogo rodaria abaixo de 30 Hz, enchendo a fila de comandos
+   * de quem joga. Aqui o próximo tick é marcado pela hora em que o anterior devia ter rodado.
+   */
   private scheduleTick(room: Room, match: TijoMatch): void {
-    room.tickTimer = this.timer.set(() => {
-      room.tickTimer = undefined;
-      if (this.rooms.get(room.code) !== room || room.match !== match) return;
-      this.tick(room, match);
-    }, TIJO_TICK_MS);
+    const now = this.now();
+    let late = now - room.tickDue;
+    if (late < -TIJO_TICK_MS / 2 || late > TIJO_TICK_MS * MAX_CATCH_UP)
+      late = 0;
+    room.tickDue = now - late + TIJO_TICK_MS;
+    room.tickTimer = this.timer.set(
+      () => {
+        room.tickTimer = undefined;
+        if (this.rooms.get(room.code) !== room || room.match !== match) return;
+        this.tick(room, match);
+      },
+      Math.max(0, TIJO_TICK_MS - late),
+    );
   }
 
   /** Para cada humano: o mundo e o próprio estado. */
@@ -508,6 +526,15 @@ export class TijoladaRoomsService implements OnModuleDestroy {
 
   private tick(room: Room, match: TijoMatch): void {
     match.tick();
+    // Atrasou mais de um tick: roda os que faltam e manda um quadro só (o segundo volátil seria descartado).
+    while (
+      !match.result &&
+      room.tickDue + TIJO_TICK_MS <= this.now() &&
+      this.now() - room.tickDue <= TIJO_TICK_MS * MAX_CATCH_UP
+    ) {
+      room.tickDue += TIJO_TICK_MS;
+      match.tick();
+    }
     this.sendFrame(room, match);
     this.announceKills(room, match.drainKills());
     if (match.result) this.finish(room, match, []);

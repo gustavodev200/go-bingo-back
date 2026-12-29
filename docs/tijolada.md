@@ -29,6 +29,7 @@ e no celular. Nome, armas, mapa e bonecos são próprios: não usar marcas nem n
 ## Rede
 
 - 30 Hz. O cliente manda `tijolada:input` por tick; o servidor consome um por tick (até três para esvaziar atraso, com orçamento contra acelerar o jogo).
+- O próximo tick é marcado pela hora em que o anterior devia ter rodado (`tickDue`), com até 6 ticks de compensação por engasgo. Um `setTimeout` encadeado simples roda abaixo de 30 Hz, a fila de comandos enche e o jogador sente ~400 ms de atraso.
 - Cada humano recebe um `tijolada:frame` volátil por tick com o mundo (~500 bytes para 10 jogadores) e o próprio estado em `me`. É **um pacote só** de propósito: o segundo volátil do mesmo tick é descartado pelo Socket.IO.
 - `t` no comando é o tick em que o cliente desenhava os outros; o servidor confere o tiro contra as posições daquele instante (no máximo 0,4 s atrás).
 - Eliminações vão também no anúncio confiável `tijolada:kill`.

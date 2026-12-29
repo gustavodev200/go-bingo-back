@@ -223,7 +223,6 @@ export class TijoMatch {
   tick(): void {
     if (this.phase === 'over' || this.result) return;
     this.tickNo++;
-    this.events = [];
     this.advancePhase();
     if (this.phase !== 'ending') {
       for (const p of this.players.values()) this.act(p);
@@ -264,7 +263,7 @@ export class TijoMatch {
       if (p.alive) this.step(p, this.think(p, p.brain), this.tickNo);
       return;
     }
-    p.budget = Math.min(MAX_BUDGET, p.budget + 1.02);
+    p.budget = Math.min(MAX_BUDGET, p.budget + 1.05);
     // Um comando por tick; mais de um só para esvaziar atraso acumulado.
     for (
       let n = 0;
@@ -619,7 +618,10 @@ export class TijoMatch {
 
   // --- Quadros -------------------------------------------------------------
 
+  /** O mundo agora; esvazia os eventos (podem ser de mais de um tick). */
   frame(): TijoFrame {
+    const ev = this.events;
+    this.events = [];
     return {
       tick: this.tickNo,
       phase: this.phase,
@@ -640,7 +642,7 @@ export class TijoMatch {
       }),
       g: this.grenades.map((g) => [g.id, TIJO_GRENADES.indexOf(g.kind), cm(g.x), cm(g.y), cm(g.z)]), // prettier-ignore
       sm: this.smokes.map((s) => [s.id, cm(s.x), cm(s.y), cm(s.z), Math.round((s.until - this.time) * 10) / 10]), // prettier-ignore
-      ev: this.events,
+      ev,
     };
   }
 
