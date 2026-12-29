@@ -89,8 +89,8 @@ describe('motor da Peleja', () => {
 
   it('gasta o mana, recarrega e dobra no fim', () => {
     const s = new PelejaSim([1, 1]);
-    drop(s, 0, 'rei', 900, 2000, 3);
-    expect(s.spare(0)).toBe(-2000);
+    drop(s, 0, 'condutor', 900, 2000, 3);
+    expect(s.spare(0)).toBe(-1000);
     run(s, 10);
     expect(s.breath[0]).toBeLessThan(300);
     expect(s.regen(0)).toBe(18);
@@ -100,7 +100,7 @@ describe('motor da Peleja', () => {
 
   it('círculo de runas dominado por um lado só acelera o mana dele', () => {
     const s = new PelejaSim([1, 1]);
-    s.add({ t: 1, side: 0, card: 'carrasco', level: 1, x: 900, y: 1600 });
+    s.add({ t: 1, side: 0, card: 'forcudo', level: 1, x: 900, y: 1600 });
     run(s, 110);
     expect(s.yard.side).toBe(0);
     expect(s.regen(0)).toBeGreaterThan(s.regen(1));
@@ -108,42 +108,42 @@ describe('motor da Peleja', () => {
 
   it('só solta no próprio lado, até a torre rival cair', () => {
     const s = new PelejaSim([1, 1]);
-    expect(s.canDrop(0, 'lanceiros', 300, 1700)).toBe(true);
-    expect(s.canDrop(0, 'lanceiros', 300, 1000)).toBe(false);
-    expect(s.canDrop(0, 'arquimago', 300, 700)).toBe(true);
-    expect(s.canDrop(0, 'arquimago', 560, 1400)).toBe(false);
-    expect(s.canDrop(0, 'frasco', 560, 1400)).toBe(true);
-    expect(s.canDrop(1, 'lanceiros', 300, 1000)).toBe(true);
-    expect(s.canDrop(0, 'balista', 350, 2230)).toBe(false);
-    expect(s.canDrop(0, 'lanceiros', NaN, 1700)).toBe(false);
+    expect(s.canDrop(0, 'faiscas', 300, 1700)).toBe(true);
+    expect(s.canDrop(0, 'faiscas', 300, 1000)).toBe(false);
+    expect(s.canDrop(0, 'mascara', 300, 700)).toBe(true);
+    expect(s.canDrop(0, 'mascara', 560, 1400)).toBe(false);
+    expect(s.canDrop(0, 'confete', 560, 1400)).toBe(true);
+    expect(s.canDrop(1, 'faiscas', 300, 1000)).toBe(true);
+    expect(s.canDrop(0, 'farol', 350, 2230)).toBe(false);
+    expect(s.canDrop(0, 'faiscas', NaN, 1700)).toBe(false);
     s.tower(1, 1)!.hp = 0;
     s.step();
     expect(s.crowns()).toEqual([1, 0]);
-    expect(s.canDrop(0, 'lanceiros', 300, 1000)).toBe(true);
-    expect(s.canDrop(0, 'lanceiros', 1500, 1000)).toBe(false);
+    expect(s.canDrop(0, 'faiscas', 300, 1000)).toBe(true);
+    expect(s.canDrop(0, 'faiscas', 1500, 1000)).toBe(false);
   });
 
-  it('poderes: boi levanta, caipora deixa o caititu, rede prende, iara deixa lento', () => {
+  it('poderes: Condutor levanta, Jade deixa Louva, Pausa prende, Monção deixa lento', () => {
     const s = new PelejaSim([1, 1]);
-    drop(s, 0, 'rei', 900, 2000);
-    drop(s, 0, 'princesa', 300, 2000);
+    drop(s, 0, 'condutor', 900, 2000);
+    drop(s, 0, 'jade', 300, 2000);
     s.breath[0] = 10_000;
     run(s, 30);
-    of(s, 'rei')[0].hp = 0;
-    of(s, 'princesa')[0].hp = 0;
+    of(s, 'condutor')[0].hp = 0;
+    of(s, 'jade')[0].hp = 0;
     s.step();
-    expect(of(s, 'rei')[0].hp).toBeGreaterThan(1000);
-    expect(of(s, 'cervo')).toHaveLength(1);
-    of(s, 'rei')[0].hp = 0;
+    expect(of(s, 'condutor')[0].hp).toBeGreaterThan(1000);
+    expect(of(s, 'louva')).toHaveLength(1);
+    of(s, 'condutor')[0].hp = 0;
     s.step();
-    expect(of(s, 'rei')).toHaveLength(0);
-    const pig = of(s, 'cervo')[0];
-    drop(s, 1, 'raizes', pig.x, pig.y);
+    expect(of(s, 'condutor')).toHaveLength(0);
+    const pig = of(s, 'louva')[0];
+    drop(s, 1, 'pausa', pig.x, pig.y);
     run(s, 14);
     const at = pig.y;
     run(s, 30);
     expect(pig.y).toBe(at);
-    drop(s, 1, 'bruxa', pig.x, 1100);
+    drop(s, 1, 'moncao', pig.x, 1100);
     run(s, 80);
     expect(pig.slow).toBeGreaterThan(0);
   });
@@ -168,5 +168,74 @@ describe('motor da Peleja', () => {
       winner: 0,
       tick: PELEJA_TIME.regular,
     });
+  });
+
+  it('escudo apanha antes, corrente salta, puxão junta, queda explode', () => {
+    const s = new PelejaSim([1, 1]);
+    drop(s, 0, 'garoa', 900, 2000);
+    drop(s, 0, 'brotos', 900, 2300);
+    run(s, 2);
+    const g = of(s, 'garoa')[0];
+    expect(g.guard).toBeGreaterThan(0);
+    drop(s, 1, 'confete', 900, 2000);
+    run(s, 16);
+    expect(g.hp).toBe(g.max);
+    expect(g.guard).toBeLessThan(g.shell);
+
+    const c = new PelejaSim([1, 1]);
+    drop(c, 1, 'brotos', 500, 1000);
+    drop(c, 1, 'tunel', 500, 1900);
+    drop(c, 0, 'faiscas', 700, 1900);
+    run(c, 2);
+    const before = of(c, 'faiscas').map((u) => u.x);
+    run(c, 14);
+    const after = of(c, 'faiscas').map((u) => u.x);
+    after.forEach((x, i) => expect(Math.abs(x - 500)).toBeLessThan(before[i] - 500)); // prettier-ignore
+
+    const t = new PelejaSim([1, 1]);
+    drop(t, 0, 'trovao', 900, 1900);
+    drop(t, 1, 'faiscas', 900, 1200);
+    let jumps = 0;
+    for (let i = 0; i < 200; i++) {
+      t.step();
+      jumps += t.fx.filter((f) => f.k === 'chain').length;
+      t.fx.length = 0;
+    }
+    expect(jumps).toBeGreaterThan(0);
+
+    const b = new PelejaSim([1, 1]);
+    drop(b, 0, 'palhacos', 900, 1900);
+    drop(b, 1, 'mascara', 900, 1900);
+    run(b, 3);
+    const foe = of(b, 'mascara')[0];
+    for (const u of of(b, 'palhacos')) {
+      u.x = foe.x;
+      u.y = foe.y;
+      u.hp = 0;
+    }
+    b.step();
+    expect(foe.hp).toBeLessThan(foe.max);
+  });
+
+  it('Zênite é o mais forte, e o mais caro', () => {
+    const troops = PELEJA_CARD_IDS.filter(
+      (c) => PELEJA_CARDS[c].kind === 'troop' && c !== 'zenite',
+    );
+    const z = PELEJA_CARDS.zenite;
+    for (const card of troops) {
+      const c = PELEJA_CARDS[card];
+      expect(c.cost).toBeLessThan(z.cost);
+      expect(c.body!.hp).toBeLessThan(z.body!.hp);
+      expect(c.body!.dmg).toBeLessThan(z.body!.dmg);
+      // Frente a frente, só com quem consegue atingir o outro.
+      const s = new PelejaSim([1, 1]);
+      for (const u of s.units) u.dmg = 0;
+      s.add({ t: 1, side: 0, card: 'zenite', level: 1, x: 900, y: 1600 });
+      s.add({ t: 1, side: 1, card, level: 1, x: 900, y: 1200 });
+      const alive = (side: number) => s.units.some((u) => u.side === side && !u.tower); // prettier-ignore
+      for (let i = 0; i < 700 && (i < 5 || (alive(0) && alive(1))); i++)
+        s.step();
+      expect([card, alive(0)]).toEqual([card, true]);
+    }
   });
 });

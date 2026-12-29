@@ -11,9 +11,9 @@ import {
   PELEJA_CARD_IDS,
   PELEJA_CARDS,
   PELEJA_FRIENDLY_LEVEL,
-  PELEJA_ODDS,
   PELEJA_TICK_MS,
   pelejaRank,
+  pelejaUnlocked,
   PelejaEvents,
   PelejaSim,
   type PelejaCardId,
@@ -41,7 +41,7 @@ const CHALLENGE_TTL_MS = 45_000;
 /** Sem ninguém conectado por este tempo, a partida em andamento é entregue. */
 const GONE_MS = 60_000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const BOT_NAMES = ['Armadura Vazia', 'Cavaleiro de Palha', 'Espantalho de Ferro', 'Sentinela de Pedra']; // prettier-ignore
+const BOT_NAMES = ['Boneco de Treino', 'Lata Velha', 'Professor Ensaio', 'Sombra de Papel']; // prettier-ignore
 
 interface Seat {
   userId: string | null;
@@ -251,9 +251,7 @@ export class PelejaMatchService
   }
   private botSeat(me: PelejaMe, level: number): Seat {
     const { tier } = pelejaRank(me.best);
-    const open = PELEJA_CARD_IDS.filter(
-      (c) => PELEJA_ODDS[PELEJA_CARDS[c].rarity].tier <= tier,
-    );
+    const open = PELEJA_CARD_IDS.filter((c) => pelejaUnlocked(c, tier));
     const of = (kind: string, n: number) =>
       this.shuffle(open.filter((c) => PELEJA_CARDS[c].kind === kind)).slice(0, n); // prettier-ignore
     const deck = [...of('troop', 6), ...of('building', 1), ...of('spell', 1)];
