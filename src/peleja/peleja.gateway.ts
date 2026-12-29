@@ -51,6 +51,12 @@ const STRICT: Partial<Record<PelejaOp, { limit: number; windowMs: number }>> = {
   room_join: { limit: 10, windowMs: 30_000 },
   ranking: { limit: 10, windowMs: 10_000 },
   train: { limit: 5, windowMs: 20_000 },
+  duo_queue: { limit: 8, windowMs: 20_000 },
+  duo_bots: { limit: 5, windowMs: 20_000 },
+  party_create: { limit: 8, windowMs: 20_000 },
+  party_join: { limit: 10, windowMs: 30_000 },
+  party_invite: { limit: 8, windowMs: 20_000 },
+  party_start: { limit: 5, windowMs: 20_000 },
 };
 
 /** Só transporte: autentica, valida com Zod, limita a frequência e entrega ao serviço certo. */
@@ -113,6 +119,14 @@ export class PelejaGateway
       train: (id) => matches.train(id).then(() => null),
       room_create: (id) => Promise.resolve().then(() => matches.createRoom(id)),
       room_join: (id, i) => matches.joinRoom(id, i.code).then(() => null),
+      duo_queue: (id) => matches.duoQueue(id).then(() => null),
+      duo_bots: (id) => matches.duoBots(id).then(() => null),
+      party_create: (id) => matches.createParty(id),
+      party_join: (id, i) => matches.joinParty(id, i.code).then(() => null),
+      party_invite: (id, i) =>
+        matches.inviteParty(id, i.userId).then(() => null),
+      party_mix: (id) => done(() => matches.mixParty(id)),
+      party_start: (id) => matches.startParty(id).then(() => null),
       challenge: (id, i) => matches.challenge(id, i.userId).then(() => null),
       challenge_answer: (id, i) =>
         matches.answer(id, i.from, i.accept).then(() => null),

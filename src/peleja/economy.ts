@@ -1,4 +1,5 @@
 import {
+  PELEJA_BIG_LEVEL,
   PELEJA_CARD_IDS,
   PELEJA_CARDS,
   PELEJA_DECKS,
@@ -12,6 +13,8 @@ import {
   PELEJA_PRIZES,
   PELEJA_RARITIES,
   PELEJA_STARTERS,
+  PELEJA_XP,
+  pelejaLevel,
   pelejaRank,
   pelejaTrophies,
   pelejaUnlocked,
@@ -32,6 +35,7 @@ export interface Purse {
   coins: number;
   trophies: number;
   best: number;
+  xp: number;
   wins: number;
   losses: number;
   draws: number;
@@ -56,6 +60,7 @@ const newDay = (key: string): PelejaPlayerState['day'] => ({
   ranked: 0,
   cpuPacks: 0,
   cpuPaid: 0,
+  friendly: 0,
   bought: [],
 });
 export function newPlayer(now: number): Purse {
@@ -63,6 +68,7 @@ export function newPlayer(now: number): Purse {
     coins: 100,
     trophies: 0,
     best: 0,
+    xp: 0,
     wins: 0,
     losses: 0,
     draws: 0,
@@ -263,37 +269,42 @@ export function buy(userId: string, p: Purse, slot: number): void {
 export interface Prize {
   trophies: number;
   coins: number;
+  xp: number;
   pack: PelejaPack | null;
   promoted: string | null;
+  leveled: number | null;
 }
-/** Fecha a partida para um jogador. `farmed`: já jogaram demais entre si hoje, não vale troféu. */
-export function reward(
-  p: Purse,
-  mode: PelejaMode,
-  result: 'win' | 'loss' | 'draw',
-  rivalTrophies: number,
-  farmed = false,
-): Prize {
-  const prize: Prize = { trophies: 0, coins: 0, pack: null, promoted: null };
-  if (mode === 'friend') return prize;
+export interface Outcome {
+  mode: PelejaMode;
+  result: 'win' | 'loss' | 'draw';
+  /** Troféus do rival (média, nas duplas). */
+  rival: number;
+  /** Já jogaram demais entre si hoje: conta como amistoso, sem troféu. */
+  farmed?: boolean;
+  /** Largou a partida: perde o que há para perder e não recebe nada. */
+  unpaid?: boolean;
+}
+/** Fecha a partida para um jogador: moedas por participar; troféu e mais XP por vencer. */
+export function reward(p: Purse, o: Outcome): Prize {
+  const { result } = o;
+  const prize: Prize = {
+    trophies: 0,
+    coins: 0,
+    xp: 0,
+    pack: null,
+    promoted: null,
+    leveled: null,
+  };
   const day = p.state.day;
-  if (mode === 'cpu') {
-    const rule = PELEJA_PRIZES.cpu;
-    if (day.cpuPaid < rule.paidPerDay) {
-      day.cpuPaid++;
-      prize.coins = rule[result];
-    }
-    if (result === 'win' && day.cpuPacks < rule.packsPerDay) {
-      day.cpuPacks++;
-      prize.pack = 'feira';
-    }
-  } else {
-    const rule = PELEJA_PRIZES.ranked;
+  if (o.mode === 'ranked') {
     p[result === 'win' ? 'wins' : result === 'loss' ? 'losses' : 'draws']++;
     if (result !== 'draw') p.streak = result === 'win' ? p.streak + 1 : 0;
-    if (farmed) return prize;
-    prize.coins = rule[result];
-    prize.trophies = pelejaTrophies(p.trophies, rivalTrophies, result);
+  }
+  const mode = o.mode === 'ranked' && o.farmed ? 'friend' : o.mode;
+  if (mode === 'ranked') {
+    const rule = PELEJA_PRIZES.ranked;
+    if (!o.unpaid) prize.coins = rule.coins;
+    prize.trophies = pelejaTrophies(p.trophies, o.rival, result);
     const before = pelejaRank(p.best).tier;
     p.trophies += prize.trophies;
     p.best = Math.max(p.best, p.trophies);
@@ -303,12 +314,42 @@ export function reward(
       prize.promoted = now.name;
       p.state.packs.patente++;
     }
-    if (result === 'win' && day.ranked < rule.packsPerDay) {
+    if (result === 'win' && !o.unpaid && day.ranked < rule.packsPerDay) {
       day.ranked++;
       prize.pack = 'feira';
     }
   }
+  if (o.unpaid) return prize;
+  let paid = true;
+  if (mode === 'friend') {
+    const rule = PELEJA_PRIZES.friend;
+    const used = day.friendly ?? 0;
+    paid = used < rule.paidPerDay;
+    if (paid) {
+      day.friendly = used + 1;
+      prize.coins = rule.coins;
+    }
+  }
+  if (mode === 'cpu') {
+    const rule = PELEJA_PRIZES.cpu;
+    paid = day.cpuPaid < rule.paidPerDay;
+    if (paid) {
+      day.cpuPaid++;
+      prize.coins = rule[result];
+    }
+    if (result === 'win' && day.cpuPacks < rule.packsPerDay) {
+      day.cpuPacks++;
+      prize.pack = 'feira';
+    }
+  }
+  if (paid) prize.xp = PELEJA_XP[mode][result];
   p.coins += prize.coins;
   if (prize.pack) p.state.packs[prize.pack]++;
+  const old = pelejaLevel(p.xp).level;
+  p.xp += prize.xp;
+  const { level } = pelejaLevel(p.xp);
+  for (let l = old + 1; l <= level; l++)
+    p.state.packs[l % PELEJA_BIG_LEVEL ? 'feira' : 'patente']++;
+  if (level > old) prize.leveled = level;
   return prize;
 }

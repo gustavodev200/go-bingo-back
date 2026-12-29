@@ -17,6 +17,10 @@ export const PelejaEvents = {
   HAND: 'peleja:hand',
   EMOTE: 'peleja:emote',
   LINK: 'peleja:link',
+  /** Alguém da dupla quer se render. */
+  QUIT: 'peleja:quit',
+  /** Equipe das duplas mudou (ou acabou). */
+  PARTY: 'peleja:party',
   END: 'peleja:end',
   CHALLENGE: 'peleja:challenge',
   ROOM: 'peleja:room',
@@ -34,7 +38,7 @@ export const PELEJA_RANKS = [
   { name: 'Elite', from: 900 },
   { name: 'Mestre', from: 1300 },
   { name: 'Campeão', from: 1800 },
-  { name: 'Lenda dos Mundos', from: 2400 },
+  { name: 'Lenda das Capas', from: 2400 },
 ] as const;
 export interface PelejaRankInfo {
   tier: number;
@@ -69,6 +73,26 @@ export function pelejaTrophies(
   return Math.max(pelejaRank(mine).from, mine - (20 - gap)) - mine;
 }
 
+// ----- Nível do jogador ------------------------------------------------------
+
+/** XP para sair do nível: 100, 140, 180… */
+export const pelejaXpFor = (level: number): number => 100 + 40 * (level - 1);
+export interface PelejaLevelInfo {
+  level: number;
+  /** XP já feito dentro do nível e quanto ele pede. */
+  into: number;
+  need: number;
+}
+/** Nível é conquista e prêmio; não muda a força das cartas. */
+export function pelejaLevel(xp: number): PelejaLevelInfo {
+  let level = 1;
+  let into = Math.max(0, Math.floor(xp));
+  while (into >= pelejaXpFor(level)) into -= pelejaXpFor(level++);
+  return { level, into, need: pelejaXpFor(level) };
+}
+/** A cada tantos níveis a cápsula é Suprema; nos outros, de Batalha. */
+export const PELEJA_BIG_LEVEL = 5;
+
 // ----- Baús, prêmios e feira -------------------------------------------
 
 export const PELEJA_PACKS = {
@@ -90,9 +114,22 @@ export const PELEJA_ODDS: Record<
 /** A cada tantos baús, um traz carta inédita garantida (se ainda faltar alguma liberada). */
 export const PELEJA_NEW_CARD_EVERY = 3;
 export const PELEJA_PRIZES = {
-  ranked: { win: 30, draw: 15, loss: 10, packsPerDay: 6 },
+  /** Contra gente, participar vale o mesmo para quem ganha e para quem perde. */
+  ranked: { coins: 30, packsPerDay: 6 },
+  /** Amistosos pagam igual, até este número por dia. */
+  friend: { coins: 30, paidPerDay: 10 },
   cpu: { win: 12, draw: 5, loss: 5, packsPerDay: 2, paidPerDay: 15 },
 } as const;
+export const PELEJA_XP: Record<
+  PelejaMode,
+  Record<'win' | 'draw' | 'loss', number>
+> = {
+  ranked: { win: 100, draw: 60, loss: 40 },
+  friend: { win: 60, draw: 40, loss: 30 },
+  cpu: { win: 25, draw: 12, loss: 10 },
+};
+/** Partida encerrada por desistência antes disto (1 minuto) não paga quem desistiu. */
+export const PELEJA_SHORT_TICKS = 1200;
 export const PELEJA_OFFER_PRICE: Record<PelejaRarity, number> = {
   ferro: 6,
   prata: 18,
@@ -109,10 +146,10 @@ export const pelejaUnlocked = (card: PelejaCardId, tier: number): boolean => {
 export const PELEJA_DECK_SIZE = 8;
 export const PELEJA_DECKS = 3;
 export const PELEJA_STARTERS: readonly PelejaCardId[] = [
-  'faiscas', 'ponteiros', 'goteiras', 'cuco', 'bolinho', 'forcudo', 'confete', 'garoa', 'torreta',
+  'recrutas', 'vigias', 'respingos', 'corujas', 'ariete', 'guindaste', 'fumaca', 'represa', 'torreta',
 ]; // prettier-ignore
 export const PELEJA_FIRST_DECK: readonly PelejaCardId[] = [
-  'faiscas', 'ponteiros', 'goteiras', 'cuco', 'bolinho', 'confete', 'garoa', 'torreta',
+  'recrutas', 'vigias', 'respingos', 'corujas', 'ariete', 'fumaca', 'represa', 'torreta',
 ]; // prettier-ignore
 export const PELEJA_EMOTES = [
   'Bora!',
@@ -153,6 +190,8 @@ export interface PelejaPlayerState {
     ranked: number;
     cpuPacks: number;
     cpuPaid: number;
+    /** Amistosos pagos hoje; ausente em dias salvos antes das duplas. */
+    friendly?: number;
     bought: number[];
   };
   tutorial: boolean;
@@ -165,6 +204,7 @@ export interface PelejaMe {
   coins: number;
   trophies: number;
   best: number;
+  xp: number;
   wins: number;
   losses: number;
   draws: number;
@@ -182,12 +222,17 @@ export interface PelejaRival {
   name: string;
   trophies: number;
   towers: number;
+  level: number;
 }
 export interface PelejaLive {
   id: string;
   mode: PelejaMode;
+  duo: boolean;
   side: PelejaSide;
-  players: [PelejaRival, PelejaRival];
+  /** Meu lugar em `players`; nas duplas, meu par é o lugar (seat + 2) % 4. */
+  seat: number;
+  /** Dois no um contra um, quatro nas duplas; lugar par = lado 0. */
+  players: PelejaRival[];
   /** Tique atual do servidor; negativo = contagem regressiva. */
   tick: number;
   log: PelejaMove[];
@@ -204,18 +249,33 @@ export interface PelejaEnd {
   verdict: PelejaVerdict;
   /** Alguém entregou a partida. */
   gaveUp: boolean;
-  rival: PelejaRival;
+  duo: boolean;
+  rivals: PelejaRival[];
+  mate: PelejaRival | null;
   trophies: number;
   coins: number;
+  xp: number;
+  /** XP total depois da partida. */
+  xpTotal: number;
+  /** Nível novo alcançado agora. */
+  leveled: number | null;
   pack: PelejaPack | null;
   /** Patente nova alcançada agora. */
   promoted: string | null;
+}
+/** Equipe das duplas: os dois primeiros são o time Azul; os outros dois, o Vermelho. */
+export interface PelejaParty {
+  code: string;
+  host: string;
+  members: { userId: string; name: string; trophies: number; level: number }[];
+  searching: boolean;
 }
 export interface PelejaFriend {
   userId: string;
   name: string;
   tag: string;
   trophies: number;
+  level: number;
   online: boolean;
   busy: boolean;
   status: 'FRIEND' | 'SENT' | 'RECEIVED';
@@ -225,13 +285,16 @@ export interface PelejaRankRow {
   userId: string;
   name: string;
   trophies: number;
+  level: number;
   value: number;
 }
 export interface PelejaHistoryRow {
   id: string;
   at: number;
   mode: PelejaMode;
+  duo: boolean;
   rival: string;
+  mate: string | null;
   crowns: [number, number];
   result: 'win' | 'loss' | 'draw';
   trophies: number;
@@ -240,6 +303,8 @@ export interface PelejaChallenge {
   from: string;
   name: string;
   trophies: number;
+  /** Convite para equipe de duplas, em vez de duelo. */
+  party?: boolean;
 }
 export interface PelejaLoot {
   coins: number;
@@ -251,8 +316,9 @@ export interface PelejaLoot {
 export interface PelejaHello {
   me: PelejaMe;
   live: PelejaLive | null;
-  queued: boolean;
+  queued: 'solo' | 'duo' | null;
   room: string | null;
+  party: PelejaParty | null;
 }
 
 // ----- Operações -------------------------------------------------------------
@@ -261,6 +327,13 @@ const none = z.object({});
 const card = z.enum(PELEJA_CARD_IDS);
 const user = z.object({ userId: z.uuid() });
 const slot = z.number().int().min(0);
+const code = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .pipe(z.string().regex(/^[A-Z2-9]{5}$/, 'Código inválido')),
+});
 export const pelejaCallSchema = z.object({
   op: z.string().max(24),
   data: z.unknown().optional(),
@@ -300,13 +373,18 @@ export const PELEJA_OPS = {
   leave: none,
   train: none,
   room_create: none,
-  room_join: z.object({
-    code: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .pipe(z.string().regex(/^[A-Z2-9]{5}$/, 'Código inválido')),
-  }),
+  room_join: code,
+  /** Duplas: sozinho ou com a equipe montada. */
+  duo_queue: none,
+  /** Duplas com robôs nos lugares vazios. */
+  duo_bots: none,
+  party_create: none,
+  party_join: code,
+  party_invite: user,
+  /** Troca os times da equipe de quatro. */
+  party_mix: none,
+  /** Amistoso de duplas, com a equipe de quatro. */
+  party_start: none,
   challenge: user,
   challenge_answer: z.object({ from: z.uuid(), accept: z.boolean() }),
   play: z.object({ card, x: z.number().finite(), y: z.number().finite() }),
@@ -326,6 +404,7 @@ interface Outputs {
   friend_accept: PelejaFriend[];
   friend_remove: PelejaFriend[];
   room_create: { code: string };
+  party_create: PelejaParty;
 }
 type MeOps =
   'tutorial_done' | 'deck_save' | 'deck_use' | 'upgrade' | 'daily' | 'buy';

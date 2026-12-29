@@ -38,12 +38,19 @@ export const PELEJA_BREATH = {
   regen: 18,
   yardBonus: 5,
 } as const;
+/** Duplas: quatro manas no mesmo campo, então cada uma enche mais devagar e as torres aguentam mais. */
+export const PELEJA_DUO = { regen: 12, yardBonus: 3, towers: 160 } as const;
+/** Lugares pares jogam no lado 0 e ímpares no lado 1; a dupla de um lugar é o de número +2. */
+export const pelejaSideOf = (seat: number): PelejaSide =>
+  seat % 2 === 0 ? 0 : 1;
 
 export type PelejaSide = 0 | 1;
 export interface PelejaMove {
   /** Tique em que entra em cena. */
   t: number;
   side: PelejaSide;
+  /** Quem jogou, nas duplas; no um contra um é o próprio lado. */
+  seat?: number;
   card: PelejaCardId;
   level: number;
   x: number;
@@ -162,6 +169,7 @@ const SPELL_ON_TOWER = 40;
 const DEPLOY = 20;
 const CHAIN = { reach: 280, share: 60 };
 const LEAP = { near: 160, far: 560 };
+const seatOf = (m: PelejaMove) => m.seat ?? m.side;
 const other = (s: PelejaSide): PelejaSide => (s === 0 ? 1 : 0);
 
 export class PelejaSim {
@@ -170,7 +178,8 @@ export class PelejaSim {
   shots: PelejaShot[] = [];
   zones: PelejaZone[] = [];
   casts: Cast[] = [];
-  breath: [number, number] = [PELEJA_BREATH.start, PELEJA_BREATH.start];
+  /** Mana de cada lugar: dois no um contra um, quatro nas duplas. */
+  breath: number[];
   /** Quem domina o círculo de runas e desde quando. */
   yard: { side: PelejaSide | -1; hold: number } = { side: -1, hold: 0 };
   verdict: PelejaVerdict | null = null;
@@ -179,7 +188,14 @@ export class PelejaSim {
   private nextId = 1;
   private readonly byId = new Map<number, PelejaUnit>();
 
-  constructor(towerLevels: readonly [number, number]) {
+  constructor(
+    towerLevels: readonly [number, number],
+    readonly duo = false,
+  ) {
+    this.breath = Array.from(
+      { length: duo ? 4 : 2 },
+      () => PELEJA_BREATH.start,
+    );
     for (const side of [0, 1] as const) {
       const level = towerLevels[side];
       const at = (x: number, y: number) =>
@@ -203,16 +219,16 @@ export class PelejaSim {
     return [lost(1), lost(0)];
   }
   regen(side: PelejaSide): number {
-    const base =
-      PELEJA_BREATH.regen * (this.tick >= PELEJA_TIME.double ? 2 : 1);
-    return base + (this.yard.side === side ? PELEJA_BREATH.yardBonus : 0);
+    const rule = this.duo ? PELEJA_DUO : PELEJA_BREATH;
+    const base = rule.regen * (this.tick >= PELEJA_TIME.double ? 2 : 1);
+    return base + (this.yard.side === side ? rule.yardBonus : 0);
   }
-  /** Mana já descontado das jogadas que ainda não entraram. */
-  spare(side: PelejaSide): number {
+  /** Mana de um lugar, já descontadas as jogadas que ainda não entraram. */
+  spare(seat: number): number {
     return this.queue.reduce(
       (left, m) =>
-        m.side === side ? left - PELEJA_CARDS[m.card].cost * 1000 : left,
-      this.breath[side],
+        seatOf(m) === seat ? left - PELEJA_CARDS[m.card].cost * 1000 : left,
+      this.breath[seat],
     );
   }
   canDrop(side: PelejaSide, card: PelejaCardId, x: number, y: number): boolean {
@@ -254,8 +270,7 @@ export class PelejaSim {
       mix(u.hp);
       mix(u.guard);
     }
-    mix(this.breath[0]);
-    mix(this.breath[1]);
+    this.breath.forEach(mix);
     return h;
   }
 
@@ -273,10 +288,10 @@ export class PelejaSim {
   step(): void {
     if (this.verdict) return;
     this.tick++;
-    for (const side of [0, 1] as const)
-      this.breath[side] = Math.min(
+    for (let seat = 0; seat < this.breath.length; seat++)
+      this.breath[seat] = Math.min(
         PELEJA_BREATH.max,
-        this.breath[side] + this.regen(side),
+        this.breath[seat] + this.regen(pelejaSideOf(seat)),
       );
     while (this.queue.length && this.queue[0].t <= this.tick)
       this.enter(this.queue.shift()!);
@@ -293,7 +308,8 @@ export class PelejaSim {
 
   private enter(m: PelejaMove): void {
     const def = PELEJA_CARDS[m.card];
-    this.breath[m.side] = Math.max(0, this.breath[m.side] - def.cost * 1000);
+    const seat = seatOf(m);
+    this.breath[seat] = Math.max(0, this.breath[seat] - def.cost * 1000);
     if (def.spell) {
       this.casts.push({
         card: m.card,
@@ -355,7 +371,9 @@ export class PelejaSim {
     y: number,
     which: 1 | 2 | 3,
   ): void {
-    this.spawn(body, side, level, x, y).tower = which;
+    const u = this.spawn(body, side, level, x, y);
+    u.tower = which;
+    if (this.duo) u.hp = u.max = Math.round((u.max * PELEJA_DUO.towers) / 100);
   }
 
   /** O círculo de runas é de quem fica sozinho nele por 1,5 s; dois lados juntos travam a disputa. */

@@ -1,12 +1,15 @@
-# Dez Mundos (`peleja`)
+# Capas em Duelo (`peleja`)
 
-Duelo de cartas em tempo real, um contra um. Jogo original do gênero "cartas + torres", em estilo anime: heróis e
-vilões de dez mundos próprios (`PELEJA_WORLDS`). Nomes, personagens, poderes, arte e sons são criação do projeto:
-não use personagens, golpes, lugares ou marcas de animes, séries e jogos conhecidos. Tela: `/peleja` no front.
+Duelo de cartas em tempo real, um contra um ou dois contra dois. Jogo original do gênero "cartas + torres", com
+super-heróis: 80 cartas em dez equipes (`PELEJA_WORLDS`) de dois universos próprios (`PELEJA_UNIVERSES`: Alvorada e
+Penumbra). Nomes, uniformes, símbolos, poderes, arte e sons são criação do projeto: não use personagens, visuais,
+golpes, lugares ou marcas de quadrinhos, filmes, animes e jogos conhecidos, nem versões com pequenas trocas.
+Tela: `/peleja` no front.
 
-O jogo nasceu como "Peleja", com tema de folclore, e depois foi "Coroa de Cinzas", medieval. Rota, tabelas, eventos e nomes internos continuam `peleja` para
-manter links e dados. Cartas trocaram de id duas vezes: `PELEJA_OLD_CARDS` liga cada id antigo ao atual e `modernize()`
-(`src/peleja/economy.ts`) converte coleção e baralhos ao carregar o jogador. Leia o estado sempre por `load()`.
+O jogo nasceu como "Peleja" (folclore), foi "Coroa de Cinzas" (medieval) e "Dez Mundos" (anime). Rota, tabelas,
+eventos e nomes internos continuam `peleja` para manter links e dados. Cartas trocaram de id três vezes:
+`PELEJA_OLD_CARDS` liga cada id antigo ao atual e `modernize()` (`src/peleja/economy.ts`) converte coleção e baralhos
+ao carregar o jogador. Leia o estado sempre por `load()`.
 
 ## Partida
 
@@ -17,6 +20,15 @@ manter links e dados. Cartas trocaram de id duas vezes: `PELEJA_OLD_CARDS` liga 
   perde quem tiver a torre mais machucada).
 - **Portal**: quem fica sozinho no centro por 1,5 s recarrega mana mais rápido até o rival tomar.
 - 8 cartas no baralho, 4 na mão, a usada vai para o fim da fila.
+
+## Duplas (2x2)
+
+- Quatro lugares (`seat`): par = lado 0, ímpar = lado 1; o parceiro é `(seat + 2) % 4`. Cada um tem baralho, mão e
+  mana próprios; torres e resultado são da dupla. Mana mais lenta e torres com mais vida: `PELEJA_DUO`.
+- **Equipe** (`party_*`): até quatro pessoas, por código, link (`?dupla=`) ou convite. Os dois primeiros são o Azul.
+  Uma ou duas pessoas entram na fila ranqueada (`duo_queue`); quatro jogam amistoso (`party_start`); robôs completam
+  (`duo_bots`, conta como treino). A equipe sobrevive ao duelo e a 90 s de queda.
+- Quem cai é substituído por um robô depois de 8 s e retoma ao voltar. Entregar exige os dois da dupla.
 
 ## Cartas
 
@@ -33,7 +45,7 @@ manter links e dados. Cartas trocaram de id duas vezes: `PELEJA_OLD_CARDS` liga 
 | Cartas e balanceamento | `src/contracts/peleja-cards.ts` |
 | Simulação determinística (só inteiros) | `src/contracts/peleja-sim.ts` |
 | Eventos, operações (Zod), patentes, cápsulas | `src/contracts/peleja.ts` |
-| Conexão, fila, salas, desafios | `src/peleja/peleja.gateway.ts`, `peleja-hub.ts` |
+| Conexão, filas, salas, equipes, desafios | `src/peleja/peleja.gateway.ts`, `peleja-hub.ts` |
 | Laço da partida, mão, CPU, W.O. | `src/peleja/match.service.ts`, `bot.ts` |
 | Carteira, coleção, ranking, amigos | `src/peleja/player.service.ts`, `economy.ts` |
 | Banco | `PelejaPlayer`, `PelejaFriendship`, `PelejaMatch` |
@@ -41,12 +53,12 @@ manter links e dados. Cartas trocaram de id duas vezes: `PELEJA_OLD_CARDS` liga 
 O servidor é a autoridade: valida carta, mana e lugar, carimba a jogada 6 tiques à frente e a transmite. Cada
 aparelho roda a mesma simulação; a cada 10 tiques o servidor manda uma impressão digital do estado. Divergiu ou
 caiu: o cliente pede `hello` e refaz a partida a partir da lista de jogadas. O cliente nunca envia resultado.
-A mão do rival não é transmitida. Fora por 60 s = derrota.
+A mão do rival não é transmitida. No 1x1, fora por 60 s = derrota.
 
 ## Desenho e animação (front, `src/features/peleja`)
 
-- `art/`: figuras articuladas desenhadas em canvas (`anime.ts` base, `heroes.ts` gente, `creatures.ts` bichos e
-  construções, `spells.ts` magias, `cast.ts` junta tudo e o tipo acusa carta sem arte). `puppet(id, lado, escala, pose)` devolve o quadro pronto de um
+- `art/`: figuras articuladas desenhadas em canvas (`supers.ts` corpo, máscaras, capas e armas; `roster.ts` heróis e
+  vilões; `gadgets.ts` drones, construções e magias; `cast.ts` junta tudo e o tipo acusa carta sem arte). `puppet(id, lado, escala, pose)` devolve o quadro pronto de um
   cache limitado; poses: `idle`, `walk`, `hit` (0 a 0,5 prepara, 0,5 acerta, até 1 recolhe).
 - `stage.ts`: escolhe a pose pelo estado da simulação (o preparo termina no tique do golpe), projéteis e magias.
 - `fx.ts`: partículas, clarões, tremor, corpos caindo. Nada aqui altera a partida.
@@ -55,11 +67,16 @@ A mão do rival não é transmitida. Fora por 60 s = derrota.
 ## Economia
 
 Só moeda do jogo ("florins"); não há compra com dinheiro. Os números ficam em `PELEJA_PRIZES`, `PELEJA_PACKS`,
-`PELEJA_ODDS` e `pelejaUpgrade`. Tetos diários de cápsulas e de treinos pagos evitam repetição infinita, e mais
-de 5 ranqueadas em 24 h entre o mesmo par não rendem nada. Enquanto faltar carta, uma inédita sai garantida a cada
-3 cápsulas. Amistosos usam todas as cartas no nível 5 e não valem prêmio.
+`PELEJA_ODDS` e `pelejaUpgrade`. Tetos diários de cápsulas e de treinos pagos evitam repetição infinita, e, passadas
+5 ranqueadas em 24 h entre o mesmo par, as seguintes valem como amistoso. Enquanto faltar carta, uma inédita sai garantida a cada
+3 cápsulas. Amistosos usam todas as cartas no nível 5.
 
-Patentes: 8, de Novato a Lenda dos Mundos. A patente alcançada nunca se perde (só a divisão).
+**Moedas de participação:** contra gente, cada jogador recebe 30, igual para quem vence e quem perde (1x1 e 2x2;
+amistoso até 10 por dia). Não recebe quem entrega no primeiro minuto (no amistoso, ninguém) nem quem ficou 60 s fora.
+**Troféus** só no ranqueado. **XP** (`PELEJA_XP`) para todos, mais para quem vence; cada nível dá uma cápsula e o nível
+não muda a força no duelo.
+
+Patentes: 8, de Novato a Lenda das Capas. A patente alcançada nunca se perde (só a divisão).
 
 ## Limites conhecidos
 
